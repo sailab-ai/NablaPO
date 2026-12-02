@@ -1,0 +1,6 @@
+# The HOI box demo with the WM mode: the simulator's forward, each step's derivatives from a world model fit online on
+# the collector's transitions (the box's free joint as position and rotation vector in the model state).
+base = "hoi_box.toml"
+
+[wm]
+mode = "backward"

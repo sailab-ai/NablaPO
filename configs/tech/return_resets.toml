@@ -1,0 +1,11 @@
+name = "return_resets"
+help = "return-weighted reset sampling over 1 s bins of the library: uniform over bins mixed with a softmax of the bins' running discounted return and their past weights"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+
+[sets]
+"sampler.reset" = "std"
+"sampler.uniform_over" = "bins"

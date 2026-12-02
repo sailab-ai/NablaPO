@@ -1,0 +1,17 @@
+name = "lr_hold_cosine"
+help = "learning rates (and the action-target step) held after the warmup, then a cosine to a floor; the critic with its own floor"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+start = 1000
+end = 16000
+floor = 0.1
+critic_floor = 0.1
+
+[sets]
+"learner.schedule.decay_start" = "{start}"
+"learner.schedule.decay_steps" = "{end}"
+"learner.schedule.decay_to" = "{floor}"
+"learner.schedule.critic_decay_to" = "{critic_floor}"

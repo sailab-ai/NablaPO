@@ -1,0 +1,13 @@
+# LAFAN1 motion tracking on the G1: the current default LAFAN1 recipe. The v2 configuration
+# (paper/nablamimic_arxiv_v2/lafan1_tracking.toml) with two changes: continuation window starts (no data collector and
+# no replay of states; each update's windows start where the previous update's windows ended) and the reference
+# velocity at the body origin in the training reward. The base's replay_starts block is set back to the defaults
+# (learner.collector.replay_steps = 0, envs = 0; its noise and utd equal the defaults). 24000 updates.
+base = "paper/nablamimic_arxiv_v2/lafan1_tracking.toml"
+
+[task]
+ref_vel_point = "origin"
+
+[learner.collector]
+replay_steps = 0
+envs = 0

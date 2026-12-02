@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nablapo"
+dynamic = ["version"]  # nablapo.__version__
+description = "NablaPO: first-order policy optimization through exact differentiable simulators (JAX)"
+readme = "docs/pypi_readme.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
+authors = [{name = "The NablaPO Authors"}]
+requires-python = ">=3.12"
+classifiers = [
+    "Environment :: GPU :: NVIDIA CUDA :: 12",
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+# The policy loader (nablapo.policy) needs NumPy only; training needs the jax extra and a physics backend.
+dependencies = ["numpy>=2.0"]
+
+[project.optional-dependencies]
+# Exact pins where an ABI or file format forces them: the JAX version the engine's FFI is built for, and the MuJoCo
+# release whose model files and MJX containers the tasks use. requirements-lock.txt holds the tested set.
+jax = ["jax==0.12.0.1", "optax==0.2.8", "mujoco==3.17.0", "mujoco-mjx==3.17.0", "scipy>=1.11"]
+cuda = ["jax[cuda12]==0.12.0.1"]
+engine = ["nablaengine[jax]==1.0.5"]  # NablaEngine 1.0.5 (PyPI; the release commit 8050a65)
+warp = ["warp-lang==1.18.0"]  # plus the patched MuJoCo Warp tree of scripts/setup_mujoco_warp.sh
+dmc = ["dm_control>=1.0.20"]
+brax = ["brax>=0.12"]
+data = ["huggingface_hub>=0.24"]
+checks = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+nablapo-train = "nablapo.cli.train:main"
+nablapo-eval = "nablapo.cli.eval:main"
+nablapo-export-policy = "nablapo.cli.export:main"
+nablapo-setup-warp = "nablapo.cli.setup_warp:main"
+
+[project.urls]
+Repository = "https://github.com/sailab-ai/NablaPO"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+nablapo = ["data/*.toml", "data/*.sha256"]
+
+[tool.setuptools.dynamic]
+version = {attr = "nablapo.__version__"}
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

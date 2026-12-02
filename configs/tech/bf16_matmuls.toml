@@ -1,0 +1,10 @@
+name = "bf16_matmuls"
+help = "bf16 matrix products in the actor and critic networks (bf16 operands and products, fp32 accumulation)"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+
+[sets]
+"learner.actor.precision" = "bf16x"

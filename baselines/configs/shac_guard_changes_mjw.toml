@@ -1,0 +1,6 @@
+# shac_guard_changes.toml on MuJoCo Warp (the backward conventions of shac_mjw.toml).
+base = "shac_mjw.toml"
+
+[learner.optim]
+elem_clip = 0.1
+halt_grad_norm = 0.0

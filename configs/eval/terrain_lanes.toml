@@ -1,0 +1,5 @@
+name = "terrain_lanes"
+help = "deterministic lane episodes spread evenly over every (type, level) tile of the training terrain (16 per tile for 30 tiles), no DR, no observation noise, the mean speed command, clock phase 0; per type and level the share crossed (success) and fallen"
+family = "terrain"
+envs = 480
+seed = 1

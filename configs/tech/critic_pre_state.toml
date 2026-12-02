@@ -1,0 +1,10 @@
+name = "critic_pre_state"
+help = "fit the critic on the state each transition starts from, whose lambda-return its target is"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+
+[sets]
+"learner.critic.state" = "pre"

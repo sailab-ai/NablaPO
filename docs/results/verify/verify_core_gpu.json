@@ -1,0 +1,48 @@
+{
+  "format": "nablapo.verify/1",
+  "provenance": {
+    "nablapo": "0.1.0.dev0",
+    "python": "3.12.15",
+    "date": "2026-11-29T19:41:15",
+    "jax": "0.12.0.1",
+    "devices": [
+      "NVIDIA H100 80GB HBM3"
+    ]
+  },
+  "checks": {
+    "gpu_available": {
+      "status": "pass",
+      "values": {
+        "devices": [
+          "NVIDIA H100 80GB HBM3"
+        ]
+      },
+      "seconds": 0.0
+    },
+    "policy_loader": {
+      "status": "pass",
+      "values": {
+        "training_precision_bf16x": 0.009305238723754883,
+        "fp32": 0.0000011920928955078125,
+        "update": 6000,
+        "backend": "gpu",
+        "action_rms": 0.42902180552482605
+      },
+      "seconds": 42.42
+    },
+    "terrain": {
+      "status": "pass",
+      "values": {
+        "height_err_max": 0.01285,
+        "visual_box_heights": [
+          0.3,
+          0.0
+        ],
+        "grad_norm": 1.3862429857254028,
+        "fell_after_4": 0.0
+      },
+      "seconds": 12.92
+    }
+  },
+  "passed": true
+}

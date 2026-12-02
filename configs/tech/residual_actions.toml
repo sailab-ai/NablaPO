@@ -1,0 +1,10 @@
+name = "residual_actions"
+help = "joint setpoints are the next reference frame's joint angles plus the scaled action"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+
+[sets]
+"task.residual_action" = true

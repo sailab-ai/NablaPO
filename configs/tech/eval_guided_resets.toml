@@ -1,0 +1,15 @@
+name = "eval_guided_resets"
+help = "a share of the reset probability on the bins before the falls of periodic deterministic probe rollouts of the evaluated policy; follows BlinkMimic"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+share = 0.15
+every = 150
+start = 300
+
+[sets]
+"sampler.probe_share" = "{share}"
+"sampler.probe_every" = "{every}"
+"sampler.probe_start" = "{start}"

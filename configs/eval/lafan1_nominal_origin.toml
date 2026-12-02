@@ -1,0 +1,9 @@
+name = "lafan1_nominal_origin"
+help = "lafan1_nominal_v1 with the reference bodies' linear velocity at the body origin (as the robot's) in the scored reward: every clip once from its first frame with the deterministic actor, no domain randomisation or noise, MuJoCo Warp forward physics with 10 solver iterations and fp32 matmuls"
+family = "tracking"
+physics = "warp"
+solver_iterations = 10
+precision = "fp32"
+starts = "clip_starts"
+seed = 1
+ref_vel_point = "origin"

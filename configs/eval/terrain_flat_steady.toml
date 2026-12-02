@@ -1,0 +1,6 @@
+name = "terrain_flat_steady"
+help = "scripted commands on the first flat tile, no DR, no observation noise: a steady 0.3 / 0.6 / 1.0 m/s command for 5 s, 16 episodes each; falls, the forward speed and its error after the first second"
+family = "terrain"
+scenario = "flat_steady"
+envs = 16
+seed = 1

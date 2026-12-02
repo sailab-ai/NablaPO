@@ -1,0 +1,11 @@
+name = "muon_actor"
+help = "Muon on the hidden matrices of the actor's MLPs with the step scaled to a target RMS, Adam on the other actor parameters; follows BlinkMimic"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+rms = 0.1
+
+[sets]
+"learner.optim.muon_rms" = "{rms}"

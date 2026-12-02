@@ -1,0 +1,3 @@
+# The sdist carries configs/ and patches/ for the wheel built from it (setup.py).
+graft configs
+graft patches

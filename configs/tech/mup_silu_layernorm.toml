@@ -1,0 +1,22 @@
+name = "mup_silu_layernorm"
+help = "muP initialisation and step multipliers, SiLU activations and pre-activation LayerNorm with one-pass statistics in the hidden layers of the actor and the critic, zero-initialised output layers"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+activation = "silu"
+norm = "ln1p"
+base = 256.0
+
+[sets]
+"learner.actor.init" = "mup"
+"learner.actor.out_scale" = 0.0
+"learner.actor.activation" = "{activation}"
+"learner.actor.norm" = "{norm}"
+"learner.critic.init" = "mup"
+"learner.critic.out_scale" = 0.0
+"learner.critic.activation" = "{activation}"
+"learner.critic.norm" = "{norm}"
+"learner.optim.mup_scale" = true
+"learner.optim.mup_base" = "{base}"

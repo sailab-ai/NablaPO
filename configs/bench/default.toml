@@ -1,0 +1,86 @@
+# Generic bench configuration for DeepMind Control Suite and Brax tasks (the internal preview's bench default): windows of 8
+# steps over 512 environments that continue across updates, action noise 0.2 in policy units, the pathwise action
+# gradients clipped per sample at 3x the batch median, action targets with a 0.1 RMS step (cosine to 0.3x), 8
+# regression steps, a critic on the pre-transition state, an exact running observation normaliser shared by actor and
+# critic, 24414 updates (100M transitions). Choose the task with --set task.env=<name>.
+techniques = []
+
+[task]
+family = "bench"
+env = "cheetah-run"
+squash = "clip"
+clamp_grad = "ste"
+
+[learner]
+num_envs = 512
+gamma = 0.99
+
+[learner.window]
+horizon = 8
+act_noise = 0.2
+cot_clip = 0.0
+restart_value = false
+max_episode_steps = 1000
+remat = true
+
+[learner.targets]
+enabled = true
+steps = 8
+windows = 1
+step_rms = 0.1
+step_floor = 0.3
+lr = 6e-4
+batch = 4096
+clip = 3.0
+action_bound = 1.0
+
+[learner.critic]
+hidden = [256, 128]
+lam = 0.95
+epochs = 5
+minibatches = 4
+state = "pre"
+init = "he"
+activation = "silu"
+out_scale = 0.01
+norm_kind = "count"
+norm_eps = 1e-8
+norm_source = "pre"
+grad_clip = 1.0
+
+[learner.optim]
+lr = 2e-4
+b1 = 0.9
+b2 = 0.95
+global_clip = 0.0
+elem_clip = 0.0
+
+[learner.schedule]
+warmup_steps = 0
+decay_steps = 24414
+decay_to = 0.1
+
+[learner.ema]
+decay = 0.999
+warmup = true
+
+[learner.actor]
+hidden = [256, 256, 256]
+activation = "silu"
+init = "he"
+out_scale = 0.01
+input_norm = true
+precision = "tf32"
+
+[sampler]
+start = "continue"
+env_reset_every = 16
+
+[run]
+updates = 24414
+ckpt_every = 1220
+log_every = 20
+
+[eval]
+protocol = "bench_nominal"
+every = 1220

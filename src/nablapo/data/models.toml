@@ -1,0 +1,299 @@
+# Released policies of the model repository: per policy, the library version that wrote
+# it, the model-repository revision (tag) of the release that ships it, and the sha256 of each file, which
+# nablapo.data.verify_policy checks after download. repository id = "unpublished": the policies are not published yet
+# (they ship in a later release); verify_policy raises nablapo.data.PoliciesNotPublished. revision = "unpublished":
+# staged, not yet uploaded.
+# Bench policies: evaluation.mean_return is the return through nablapo.policy.load in the original simulators
+# (docs/results/bench), recorded_preview the return recorded at the internal preview.
+# Policies trained on a dataset with a non-commercial or restrictive licence are never listed here.
+
+[repository]
+id = "unpublished"                     # Hugging Face model repository of the released policies; not set yet
+
+[[policy]]
+name = "joystick_early_g1"
+task = "joystick"
+config = "configs/demos/joystick_early.toml"
+library_version = "0.1.0.dev0"
+revision = "unpublished"
+update = 6000
+actor = "ema"
+seed = 0
+training_data = "none (no motion clips)"
+evaluation = { joystick_grid = { lin_err = 0.0206, yaw_err = 0.0234, falls = "0/15" }, joystick_grid_dr = { lin_err = 0.0282, yaw_err = 0.0261, falls = "1/240" } }
+
+[policy.files]
+"joystick_early_g1/actor.npz" = "c93410a8a16468382e9843574b20b6bc12d4aeb5e5fc7ad27f900f2426c48566"
+"joystick_early_g1/policy_spec.json" = "efa533313822ab9319b629e815ddc8cbc0958abe4edacc0058c8a8c8cc496b36"
+
+[[policy]]
+name = "brax_ant"
+task = "bench"
+suite = "brax"
+env = "ant"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 100007936
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 7387.04, recorded_preview = 7466.01 }
+
+[policy.files]
+"brax_ant/actor.npz" = "d6f15fb6625d962fa74fc3b386b842407f1ea5cc2bf9f885646a187d250f7dd5"
+"brax_ant/policy_spec.json" = "d39c1c7dd567717e136e8ad128a46666a8280a027e1cc8bcbfe57c93e3561944"
+
+[[policy]]
+name = "brax_halfcheetah"
+task = "bench"
+suite = "brax"
+env = "halfcheetah"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 99999744
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 17939.85, recorded_preview = 17928.56 }
+
+[policy.files]
+"brax_halfcheetah/actor.npz" = "b6302abe89e713435b83b949ea32686cb5f607d6d1ca5e02bd2ff918e223935a"
+"brax_halfcheetah/policy_spec.json" = "550b8b641b22c4e614a07fcc60fdd70bedd099b11c9bb34b6dcb5d4af3f81f1f"
+
+[[policy]]
+name = "brax_hopper"
+task = "bench"
+suite = "brax"
+env = "hopper"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 99999744
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 3276.25, recorded_preview = 3275.81 }
+
+[policy.files]
+"brax_hopper/actor.npz" = "423936ac0a351cc05b30609a765cb49d999acd328663cedab2b4bd4ef41cb52d"
+"brax_hopper/policy_spec.json" = "6977ebe0e393db35c18ca542c8bdf74e910f63da25dcde885a8c0055ff6bd947"
+
+[[policy]]
+name = "brax_walker2d"
+task = "bench"
+suite = "brax"
+env = "walker2d"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 100007936
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 6978.41, recorded_preview = 6949.03 }
+
+[policy.files]
+"brax_walker2d/actor.npz" = "677c0f6e7a644561ebb196ae3945399f836aa816a93b47f36b67c48620892d1f"
+"brax_walker2d/policy_spec.json" = "ab15b162839da51f7f40df86359aed46edb1854f525ad428e1ac88d28bace23f"
+
+[[policy]]
+name = "dmc_acrobot-swingup"
+task = "bench"
+suite = "dmc"
+env = "acrobot-swingup"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 99999744
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 273.43, recorded_preview = 273.43 }
+
+[policy.files]
+"dmc_acrobot-swingup/actor.npz" = "ce9e2d7eef7970d1a3d2da4c1c9b5ed9172fc22e49410b530230c14ac63d8805"
+"dmc_acrobot-swingup/policy_spec.json" = "58b4b320e01289ac20c5b33e73edbe29533b678842eb695eaa92944ef1192c48"
+
+[[policy]]
+name = "dmc_acrobot-swingup_sparse"
+task = "bench"
+suite = "dmc"
+env = "acrobot-swingup_sparse"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 99999744
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 157.5, recorded_preview = 157.5 }
+
+[policy.files]
+"dmc_acrobot-swingup_sparse/actor.npz" = "77e475045af1bd2c068fa9b6e624f46ddd646f506c1831ff59c7a7c395025743"
+"dmc_acrobot-swingup_sparse/policy_spec.json" = "995e1fdb26d8de78f3f29b5704bab7925bf0f70ac857a0fafc0f853bb65991f5"
+
+[[policy]]
+name = "dmc_cartpole-swingup"
+task = "bench"
+suite = "dmc"
+env = "cartpole-swingup"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 99999744
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 882.84, recorded_preview = 882.84 }
+
+[policy.files]
+"dmc_cartpole-swingup/actor.npz" = "a812ce22838245b4c2698d357ee5d4371af2674f74936c1cc1d621d629d8e92c"
+"dmc_cartpole-swingup/policy_spec.json" = "83cd965cbd749aac0b494271658fd48b6a90fa8b9811835ce1ed9b03fa8606ee"
+
+[[policy]]
+name = "dmc_cartpole-swingup_sparse"
+task = "bench"
+suite = "dmc"
+env = "cartpole-swingup_sparse"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 100007936
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 767.0, recorded_preview = 767.0 }
+
+[policy.files]
+"dmc_cartpole-swingup_sparse/actor.npz" = "9b3b6520c8e213c78c371a078ece39619cc93eb1e8e9f3b036ec8e9f234ac3c3"
+"dmc_cartpole-swingup_sparse/policy_spec.json" = "dbd81253b32d45ba5d37d4cbae9526df7cc594f1e83f69d5f41e90c8d0decce1"
+
+[[policy]]
+name = "dmc_cheetah-run"
+task = "bench"
+suite = "dmc"
+env = "cheetah-run"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 99999744
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 923.51, recorded_preview = 923.51 }
+
+[policy.files]
+"dmc_cheetah-run/actor.npz" = "a67c14d8d580d127cbb1efc4845858f8d79705324fa23ebf16a18d36ae3b858f"
+"dmc_cheetah-run/policy_spec.json" = "d369b18d0d40f1fc5a65f98a462d1761ae0916a7ea066fb6892579fb070b70a9"
+
+[[policy]]
+name = "dmc_finger-spin"
+task = "bench"
+suite = "dmc"
+env = "finger-spin"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 99999744
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 965.0, recorded_preview = 965.0 }
+
+[policy.files]
+"dmc_finger-spin/actor.npz" = "989eb358c1c2be4f6e21042b37505b737742484dd2b5db350e1b1ac1a830a0f5"
+"dmc_finger-spin/policy_spec.json" = "3ccefaabc32d38740366d432465a25c70c064ce2c13fcbc9821d6e50ed6d0ff3"
+
+[[policy]]
+name = "dmc_hopper-hop"
+task = "bench"
+suite = "dmc"
+env = "hopper-hop"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 99999744
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 470.68, recorded_preview = 469.36 }
+
+[policy.files]
+"dmc_hopper-hop/actor.npz" = "bcfb5442fd9b05ed93765caa5ea2d05ae0df5e7ef66078d4c81dd5ad29d99dab"
+"dmc_hopper-hop/policy_spec.json" = "1589620f84bfdfbe9b41308e856345e8f64c110da364507ffb6f1c703516f373"
+
+[[policy]]
+name = "dmc_hopper-stand"
+task = "bench"
+suite = "dmc"
+env = "hopper-stand"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 99999744
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 950.28, recorded_preview = 950.28 }
+
+[policy.files]
+"dmc_hopper-stand/actor.npz" = "3cc1a2da9741fc274d1954a9d0d3cafbd15356ff20c29aa953c756491d0d2b80"
+"dmc_hopper-stand/policy_spec.json" = "736bec4035f9e77cdfaac50f0978cc1f4dc7d63a08c3830717d5c0cb645b2408"
+
+[[policy]]
+name = "dmc_pendulum-swingup"
+task = "bench"
+suite = "dmc"
+env = "pendulum-swingup"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 99999744
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 794.9, recorded_preview = 794.9 }
+
+[policy.files]
+"dmc_pendulum-swingup/actor.npz" = "de6036dbabb33f3b71e50959de716b0394d40a5cacc05da183ef8dac19521296"
+"dmc_pendulum-swingup/policy_spec.json" = "46d3f7c22761b0b872147aabda884f54771e44016e954b46647f94dd1e4ad033"
+
+[[policy]]
+name = "dmc_reacher-hard"
+task = "bench"
+suite = "dmc"
+env = "reacher-hard"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 99999744
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 977.7, recorded_preview = 977.7 }
+
+[policy.files]
+"dmc_reacher-hard/actor.npz" = "1e52420a71fbb5f95b2367bd99e6a632453f8fbef4b282d4d0a52b19c4a3349b"
+"dmc_reacher-hard/policy_spec.json" = "e67540002504a9def86975113c5d63f26056036d8a4c1d16c2cf07117ebeec35"
+
+[[policy]]
+name = "dmc_walker-run"
+task = "bench"
+suite = "dmc"
+env = "walker-run"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 99999744
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 934.94, recorded_preview = 934.54 }
+
+[policy.files]
+"dmc_walker-run/actor.npz" = "e3cb8bdca7ace911854569d8b494d9a847d60f7da0095a5220811af032dd06a2"
+"dmc_walker-run/policy_spec.json" = "49a6712c3229af0a3dfcbfc373246f8c2a8957b7b681fe6f975d33682afe8cac"
+
+[[policy]]
+name = "dmc_walker-walk"
+task = "bench"
+suite = "dmc"
+env = "walker-walk"
+config = "the generic bench defaults of the internal preview"
+library_version = "0.1.0.dev0"         # converted to nablapo.policy/1 from the internal preview
+revision = "unpublished"
+actor = "ema"
+env_steps = 99999744
+training_data = "none"
+evaluation = { episodes = 10, seed = 12345, mean_return = 982.16, recorded_preview = 982.15 }
+
+[policy.files]
+"dmc_walker-walk/actor.npz" = "695654ab209d6e574045bb77da31a387ba8e0d66d8abf76a846f69d625ae0cb4"
+"dmc_walker-walk/policy_spec.json" = "0bca32dbbe9cdb413cc055612b362b09a7d4807b948b10aa1ce2ae29af9044c9"

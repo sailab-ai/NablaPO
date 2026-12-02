@@ -1,0 +1,59 @@
+# HOI box demo: the G1 walks to a 2 kg box, lifts it and carries it along one OmniRetarget clip (sub12_largebox_036,
+# 13 s), with the box state in the observation. The generic learner of the tracking demo (action targets, per-sample
+# clipping, replay starts, critic on the pre-state, termination penalty, return-weighted resets, actor EMA, residual
+# actions observed as applied, Muon / muP / SiLU / LayerNorm networks with bf16 matrix products, the early boost and
+# the held cosine) with exact gradients. Start frames include those where the reference robot
+# touches the box (task.contact_starts) with a 3 cm tolerance: the reference contact slack of this clip. During the
+# hold the deepest robot-box pair of the reference is 1.2 / 2.1 / 3.0 cm inside the box (10th / 50th / 90th
+# percentile); the box is the dataset mesh's oriented bounding box, whose edges the scanned mesh rounds off. Give the OmniRetarget robot-object directory with
+# task.data_dir or $OMNIRETARGET_DIR (scripts/download_omniretarget.sh).
+techniques = ["pods_targets", "cotangent_clip", "replay_starts", "critic_pre_state", "termination_penalty",
+              "return_resets", "actor_ema", "residual_actions", "applied_action_obs", "muon_actor",
+              "mup_silu_layernorm", "bf16_matmuls", "lr_boost", "lr_hold_cosine", "late_lr_drop"]
+
+[task]
+family = "hoi"
+clips = ["sub12_largebox_036_original"]
+
+# The reward weights have no code default (docs/hoi.md); these are the demo's.
+[task.reward]
+body_pos = 1.0
+body_ori = 1.0
+body_lin_vel = 1.0
+body_ang_vel = 1.0
+root_pos = 0.5
+root_ori = 0.5
+action_rate = -0.1
+joint_limit = -2.0
+contact = 0.5
+object_pos = 1.0
+object_pos_std = 0.15
+object_ori = 0.5
+object_ori_kernel = "peak_linear"
+
+[task.contact_starts]
+enabled = true
+tol = 0.03
+max_penetration = 0.03
+
+[learner]
+num_envs = 2048
+
+[learner.window]
+horizon = 64
+act_noise = 0.1
+
+[learner.optim]
+lr = 2e-4
+
+[learner.schedule]
+warmup_steps = 100
+
+[run]
+seed = 0
+updates = 3000
+ckpt_every = 250
+
+[eval]
+protocol = "hoi_box_nominal"
+every = 100

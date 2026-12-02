@@ -1,0 +1,10 @@
+name = "hoi_box_nominal"
+help = "per clip, 256 environments from the clip's first frame with the start-state perturbation and first-observation noise (environment 0 without), the deterministic actor over the whole clip on NablaEngine with 5 solver iterations and fp32 matmuls; success is the task's per-clip success definition (task.success)"
+family = "hoi"
+physics = "engine"
+solver_iterations = 5
+precision = "fp32"
+starts = "clip_starts"
+envs = 256
+seed = 1
+reset_noise = true

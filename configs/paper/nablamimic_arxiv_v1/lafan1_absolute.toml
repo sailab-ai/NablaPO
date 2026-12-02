@@ -1,0 +1,43 @@
+# LAFAN1 motion tracking on the G1 with absolute actions (setpoints around the default pose) on NablaEngine, the
+# configuration of the paper's comparisons with SHAC and PPO and of its ablations, 3 h of training on one GPU:
+# episode ends inside a window end that environment's contribution, no policy average, 500-update warmup.
+techniques = ["pods_targets", "cotangent_clip", "replay_starts", "critic_pre_state", "termination_penalty",
+              "return_resets", "anchor_to_decoder", "mask_after_done"]
+
+[task]
+family = "tracking"
+physics = "engine"
+solver_iterations = 10
+engine = "tree"
+
+[task.dr]
+friction = "on"
+enc_bias = "on"
+com = "on"
+obs_noise = "on"
+reset_noise = "on"
+
+[learner]
+num_envs = 4096
+
+[learner.window]
+horizon = 64
+act_noise = 0.05
+remat = false
+
+[learner.optim]
+lr = 2e-4
+
+[learner.schedule]
+warmup_steps = 500
+decay_steps = 16000
+decay_to = 0.1
+
+[run]
+seed = 0
+updates = 400000
+hours = 3.0
+ckpt_every = 250
+
+[eval]
+protocol = "lafan1_nominal_v1"

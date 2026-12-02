@@ -1,0 +1,2 @@
+# Justified exceptions of tools/check_public.py: "<path glob> <rule>  # reason", one per line.
+bench/policies/*/actor.npz data-format  # bench policy weights of the internal preview, in history only; released through the model repository (src/nablapo/data/models.toml)

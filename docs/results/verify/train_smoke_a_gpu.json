@@ -1,0 +1,63 @@
+{
+  "format": "nablapo.verify/1",
+  "provenance": {
+    "nablapo": "0.1.0.dev0",
+    "python": "3.12.15",
+    "date": "2026-11-29T19:34:09",
+    "jax": "0.12.0.1",
+    "devices": [
+      "NVIDIA H100 80GB HBM3"
+    ]
+  },
+  "checks": {
+    "train_smoke": {
+      "status": "pass",
+      "values": {
+        "bench/default.toml": {
+          "ok": true,
+          "records": 3,
+          "wall_s": 9.6,
+          "update_s": 0.00821542739868164,
+          "actor_loss": -0.23564834892749786
+        },
+        "bench/wm_imagine.toml": {
+          "ok": true,
+          "records": 3,
+          "wall_s": 10.9,
+          "update_s": 0.10934925079345703,
+          "actor_loss": -0.05423114076256752
+        },
+        "bench/wm_jac.toml": {
+          "ok": true,
+          "records": 3,
+          "wall_s": 13.8,
+          "update_s": 0.07477736473083496,
+          "actor_loss": -0.011733299121260643
+        },
+        "demos/joystick_early.toml": {
+          "ok": true,
+          "records": 3,
+          "wall_s": 44.9,
+          "update_s": 0.40763258934020996,
+          "actor_loss": 0.6437392830848694
+        },
+        "demos/joystick_early_wm.toml": {
+          "ok": true,
+          "records": 3,
+          "wall_s": 69.9,
+          "update_s": 0.7491302490234375,
+          "actor_loss": 0.8272115588188171
+        },
+        "demos/terrain_minimal.toml": {
+          "ok": true,
+          "records": 3,
+          "wall_s": 13.6,
+          "update_s": 0.24373722076416016,
+          "actor_loss": -3.5602097511291504
+        }
+      },
+      "seconds": 183.41
+    }
+  },
+  "passed": true
+}

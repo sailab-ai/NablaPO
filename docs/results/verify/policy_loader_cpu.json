@@ -1,0 +1,27 @@
+{
+ "format": "nablapo.verify/1",
+ "provenance": {
+  "nablapo": "0.1.0.dev0",
+  "python": "3.12.15",
+  "date": "2026-11-26T00:33:35",
+  "jax": "0.12.0.1",
+  "devices": [
+   "cpu"
+  ]
+ },
+ "checks": {
+  "policy_loader": {
+   "status": "pass",
+   "values": {
+    "fp32": 1.1444091796875e-05,
+    "tf32": 1.1444091796875e-05,
+    "update": 29685,
+    "backend": "cpu",
+    "action_rms": 0.894865870475769
+   },
+   "seconds": 96.13
+  }
+ },
+ "passed": true,
+ "note": "policy_loader on the lafan1_residual.toml seed-0 run (light checkpoint at update 29685); the run directory itself is not part of the repository"
+}

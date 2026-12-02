@@ -1,0 +1,82 @@
+{
+ "brax_ant": {
+  "mean_return": 7387.04,
+  "recorded": 7466.01,
+  "diff": -78.97
+ },
+ "brax_halfcheetah": {
+  "mean_return": 17939.85,
+  "recorded": 17928.56,
+  "diff": 11.29
+ },
+ "brax_hopper": {
+  "mean_return": 3276.25,
+  "recorded": 3275.81,
+  "diff": 0.44
+ },
+ "brax_walker2d": {
+  "mean_return": 6978.41,
+  "recorded": 6949.03,
+  "diff": 29.38
+ },
+ "dmc_acrobot-swingup": {
+  "mean_return": 273.43,
+  "recorded": 273.43,
+  "diff": 0.0
+ },
+ "dmc_acrobot-swingup_sparse": {
+  "mean_return": 157.5,
+  "recorded": 157.5,
+  "diff": 0.0
+ },
+ "dmc_cartpole-swingup": {
+  "mean_return": 882.84,
+  "recorded": 882.84,
+  "diff": 0.0
+ },
+ "dmc_cartpole-swingup_sparse": {
+  "mean_return": 767.0,
+  "recorded": 767.0,
+  "diff": 0.0
+ },
+ "dmc_cheetah-run": {
+  "mean_return": 923.51,
+  "recorded": 923.51,
+  "diff": 0.0
+ },
+ "dmc_finger-spin": {
+  "mean_return": 965.0,
+  "recorded": 965.0,
+  "diff": 0.0
+ },
+ "dmc_hopper-hop": {
+  "mean_return": 470.68,
+  "recorded": 469.36,
+  "diff": 1.32
+ },
+ "dmc_hopper-stand": {
+  "mean_return": 950.28,
+  "recorded": 950.28,
+  "diff": 0.0
+ },
+ "dmc_pendulum-swingup": {
+  "mean_return": 794.9,
+  "recorded": 794.9,
+  "diff": 0.0
+ },
+ "dmc_reacher-hard": {
+  "mean_return": 977.7,
+  "recorded": 977.7,
+  "diff": 0.0
+ },
+ "dmc_walker-run": {
+  "mean_return": 934.94,
+  "recorded": 934.54,
+  "diff": 0.4
+ },
+ "dmc_walker-walk": {
+  "mean_return": 982.16,
+  "recorded": 982.15,
+  "diff": 0.01
+ }
+}

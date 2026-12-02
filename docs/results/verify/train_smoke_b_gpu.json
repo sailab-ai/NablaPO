@@ -1,0 +1,49 @@
+{
+  "format": "nablapo.verify/1",
+  "provenance": {
+    "nablapo": "0.1.0.dev0",
+    "python": "3.12.15",
+    "date": "2026-11-29T19:34:09",
+    "jax": "0.12.0.1",
+    "devices": [
+      "NVIDIA H100 80GB HBM3"
+    ]
+  },
+  "checks": {
+    "train_smoke": {
+      "status": "pass",
+      "values": {
+        "demos/tracking_lafan1.toml": {
+          "ok": true,
+          "records": 3,
+          "wall_s": 27.7,
+          "update_s": 0.2797238826751709,
+          "actor_loss": -2.0746517181396484
+        },
+        "demos/joint_joystick_lafan1.toml": {
+          "ok": true,
+          "records": 3,
+          "wall_s": 70.1,
+          "update_s": 0.5149021148681641,
+          "actor_loss": -0.659803032875061
+        },
+        "demos/hoi_box.toml": {
+          "ok": true,
+          "records": 3,
+          "wall_s": 22.0,
+          "update_s": 0.7900195121765137,
+          "actor_loss": -5.618307113647461
+        },
+        "demos/hoi_box_wm.toml": {
+          "ok": true,
+          "records": 3,
+          "wall_s": 27.0,
+          "update_s": 1.03047513961792,
+          "actor_loss": -5.2930755615234375
+        }
+      },
+      "seconds": 146.94
+    }
+  },
+  "passed": true
+}

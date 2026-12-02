@@ -1,0 +1,49 @@
+{
+  "format": "nablapo.verify/1",
+  "provenance": {
+    "nablapo": "0.1.0.dev0",
+    "python": "3.12.15",
+    "date": "2026-11-29T19:27:35",
+    "jax": "0.12.0.1",
+    "devices": [
+      "NVIDIA H100 80GB HBM3"
+    ]
+  },
+  "checks": {
+    "train_smoke": {
+      "status": "pass",
+      "values": {
+        "baselines/configs/shac.toml": {
+          "ok": true,
+          "records": 3,
+          "wall_s": 84.2,
+          "update_s": 0.20778274536132812,
+          "actor_loss": -0.9038485884666443
+        },
+        "baselines/configs/shac_mjw.toml": {
+          "ok": true,
+          "records": 3,
+          "wall_s": 150.8,
+          "update_s": 1.0969839096069336,
+          "actor_loss": -0.903871476650238
+        },
+        "baselines/configs/ppo_beyondmimic.toml": {
+          "ok": true,
+          "records": 2,
+          "wall_s": 48.1,
+          "update_s": 0.18025803565979004,
+          "actor_loss": 0.3414028584957123
+        },
+        "baselines/configs/ppo_supermimic_style.toml": {
+          "ok": true,
+          "records": 2,
+          "wall_s": 46.2,
+          "update_s": 0.49331212043762207,
+          "actor_loss": 0.5620163083076477
+        }
+      },
+      "seconds": 329.41
+    }
+  },
+  "passed": true
+}

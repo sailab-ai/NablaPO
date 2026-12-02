@@ -1,0 +1,13 @@
+name = "actor_ema"
+help = "a Polyak average of the actor with a short warmup, which evaluation and export read"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+decay = 0.999
+warmup = true
+
+[sets]
+"learner.ema.decay" = "{decay}"
+"learner.ema.warmup" = "{warmup}"

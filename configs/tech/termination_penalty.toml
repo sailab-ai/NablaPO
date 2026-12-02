@@ -1,0 +1,25 @@
+name = "termination_penalty"
+help = "a smooth penalty on the task's termination errors in the training reward, zero below an offset per test"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+weight = 2.0
+offsets = []
+
+[defaults.tracking]
+offsets = [0.08, 0.10]
+
+[defaults.joystick]
+offsets = [0.08, 0.10]
+
+[defaults.hoi]
+offsets = [0.08, 0.10]
+
+[defaults.joint]
+offsets = [0.08, 0.10]
+
+[sets]
+"learner.window.term_penalty" = "{weight}"
+"learner.window.term_penalty_offsets" = "{offsets}"

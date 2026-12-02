@@ -1,0 +1,16 @@
+# The joystick demo in WM mode (backward): windows through NablaEngine with each step's derivatives taken from a
+# structured world model fit online on the collector's transitions (DR context as model input, half of each batch
+# mirrored); the forward values stay the simulator's. The actor optimizer is Adam, as in the base demo.
+base = "joystick_early.toml"
+
+[wm]
+mode = "backward"
+arch = "it"
+hidden = [1024, 1024, 1024]
+lr = 4e-4
+lr_const = true
+optimizer = "muon"
+batches = 5
+batch = 2048
+window = 8
+mirror = 0.5

@@ -1,0 +1,105 @@
+{
+ "format": "nablapo.result/1",
+ "what": "reproduction of the arXiv v1 LAFAN1 curves by the library (steps P1, P2)",
+ "provenance": {
+  "nablapo": "0.1.0.dev0",
+  "library": "0.1.0.dev0",
+  "gpu": "one NVIDIA H100 80GB per run",
+  "physics": "NablaEngine 0.1.0 (c61a6fe), MuJoCo Warp evaluation",
+  "data": "LAFAN1 G1 retargets, 40 clips, sha256 as src/nablapo/data/lafan1_g1.sha256",
+  "date": "2026-11-25/26",
+  "evaluation": "configs/eval/lafan1_nominal_v1.toml inside training, every 250 updates up to update 10000, then every 1000, and at the end",
+  "reference": "docs/results/reference/nablamimic_arxiv_v1_lafan1.json"
+ },
+ "runs": {
+  "residual, seed 0, 3 h": {
+   "curve": "residual_ema_w100",
+   "config": "configs/paper/nablamimic_arxiv_v2/lafan1_residual_ema_w100.toml",
+   "overrides": "run.seed=0"
+  },
+  "residual, seed 1, 1 h then resumed to 3 h": {
+   "curve": "residual_ema_w100",
+   "config": "configs/paper/nablamimic_arxiv_v2/lafan1_residual_ema_w100.toml",
+   "overrides": "run.seed=1 run.hours=1, resumed with run.hours=3"
+  },
+  "residual, seed 2, 1 h": {
+   "curve": "residual_ema_w100",
+   "config": "configs/paper/nablamimic_arxiv_v2/lafan1_residual_ema_w100.toml",
+   "overrides": "run.seed=2 run.hours=1"
+  },
+  "absolute, seed 0, 1 h": {
+   "curve": "absolute",
+   "config": "configs/paper/nablamimic_arxiv_v1/lafan1_absolute.toml",
+   "overrides": "run.seed=0 run.hours=1"
+  }
+ },
+ "metric_protocol": "configs/eval/lafan1_nominal_origin.toml",
+ "runs_origin": {
+  "v1 residual, seed 0": {
+   "config": "configs/paper/nablamimic_arxiv_v1/lafan1_residual.toml",
+   "by_update": {
+    "4000": 0.8418,
+    "8000": 0.8533,
+    "12000": 0.8637,
+    "16000": 0.876,
+    "20000": 0.879,
+    "24000": 0.8779,
+    "28000": 0.8777,
+    "30000": 0.8771
+   },
+   "failed_clips_at_30000": 0
+  },
+  "v1 absolute, seed 0, 1 h": {
+   "config": "configs/paper/nablamimic_arxiv_v1/lafan1_absolute.toml",
+   "return_at": {
+    "0.5h": 0.8148,
+    "1h": 0.8482
+   },
+   "updates_to": {
+    "0.82": 4231,
+    "0.85": 9469
+   }
+  },
+  "preview default, seed 0": {
+   "config": "configs/paper/nablamimic_arxiv_v2/lafan1_residual_ema_w100.toml",
+   "return_at": {
+    "0.5h": 0.8791,
+    "1h": 0.8991,
+    "2h": 0.9133,
+    "3h": 0.9152
+   },
+   "minutes_to": {
+    "0.82": 5.33,
+    "0.85": 10.75,
+    "0.87": 24.28,
+    "0.9": 62.9
+   }
+  },
+  "preview default, seed 1": {
+   "config": "configs/paper/nablamimic_arxiv_v2/lafan1_residual_ema_w100.toml",
+   "return_at": {
+    "0.5h": 0.861,
+    "1h": 0.8664,
+    "2h": 0.8903,
+    "3h": 0.8994
+   },
+   "minutes_to": {
+    "0.82": 6.48,
+    "0.85": 9.85,
+    "0.87": 64.77
+   }
+  },
+  "preview default, seed 2, 1 h": {
+   "config": "configs/paper/nablamimic_arxiv_v2/lafan1_residual_ema_w100.toml",
+   "return_at": {
+    "0.5h": 0.8777,
+    "1h": 0.8959
+   },
+   "minutes_to": {
+    "0.82": 6.84,
+    "0.85": 10.05,
+    "0.87": 20.99
+   }
+  }
+ }
+}

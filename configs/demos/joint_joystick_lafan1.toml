@@ -1,0 +1,134 @@
+# Joint joystick + motion demo: one policy for velocity commands and every LAFAN1 clip on the G1, a mode bit in the
+# goal. Each reset starts a joystick episode with probability 0.5 (standing start, the commands of
+# demos/joystick_early.toml), otherwise a tracking episode at a clip frame of the return-weighted reset sampler.
+# Each episode runs its own family's step, reward and termination: the joystick episodes the joystick demo's reward
+# terms and its eight generic DR terms, the tracking episodes the tracking family's published reward terms, residual
+# actions around the next reference frame and the DR terms of the tracking step (friction, encoder bias, CoM offset,
+# observation and reset noise). Learner: the joystick demo's (Adam) with the tracking demo's network recipe (muP, SiLU,
+# LayerNorm) and batch statistics per episode type (learner.window.group_stats). Evaluation inside training: the
+# tracking demo's protocol and the joystick demo's two command grids. 6000 updates on NablaEngine (forest).
+# Give the LAFAN1 directory with task.tracking.data_dir or $LAFAN1_G1_DIR.
+techniques = ["pods_targets", "cotangent_clip", "replay_starts", "critic_pre_state", "termination_penalty",
+              "actor_ema", "bf16_matmuls", "return_resets", "mup_silu_layernorm"]
+
+[tech.pods_targets]
+step_floor = 1.0
+
+[task]
+family = "joint"
+joystick_share = 0.5
+physics = "engine"
+engine = "forest"
+solver_iterations = 10
+
+[task.tracking]
+residual_action = true
+
+[task.joystick]
+qvel_limit = 100.0
+
+[task.joystick.commands]
+vx = [-0.8, 1.2]
+vy = [-0.5, 0.5]
+wz = [-1.2, 1.2]
+fine = [0.3, 0.2, 0.4]
+p_zero = 0.2
+p_fine = 0.4
+p_axis_zero = 0.3
+p_tiny = 0.1
+hold_steps = [100, 300]
+p_gait_default = 0.3
+gait_mult = [0.75, 1.3, 0.6, 1.6, 0.3, 2.0]
+
+[task.joystick.terms]
+swing_low = 0.01
+steady_strides = 1.0
+pose_upper_rows = "standing"
+sep_min = 0.13
+arm_body_margin = 0.04
+arm_env_ymax = 0.26
+arm_env_scale = 0.10
+arm_swing_gain = 0.7
+arm_swing_sigma = 0.5
+arm_elbow = [0.68, 0.5, -0.03, 0.5, 0.3]
+arm_ramp = [2000, 6000]
+sat_frac = 0.8
+
+[task.joystick.reward]
+v_lin = 1.5
+v_lin_fine = 0.5
+v_yaw = 0.75
+v_yaw_fine = 0.25
+v_upright = 0.5
+v_height = 0.25
+v_pose_upper = 0.5
+v_pose_leg = 0.5
+v_slip = -1.0
+v_clear = -20.0
+v_flight = -1.0
+v_impact = -2.0
+v_gait = 1.0
+v_swing_h = 0.5
+v_sep = -100.0
+v_arm_body = -2.0
+v_arm_env = -0.8
+v_arm_latcm = -1.0
+v_arm_swing = -0.4
+v_arm_elbow = -2.0
+sat = -2.0
+action_rate = -0.1
+joint_limit = -2.0
+
+[task.dr]
+push = "on"
+push_vel = 1.0
+push_yaw = 0.6
+push_steps = [150, 400]
+kp_scale = "on"
+kp_range = [0.8, 1.2]
+action_delay = "on"
+delay_prob = 0.5
+friction = "on"
+friction_range = [0.3, 1.2]
+enc_bias = "on"
+enc_bias_range = [-0.01, 0.01]
+com = "on"
+com_range = [0.025, 0.05, 0.05]
+obs_noise = "on"
+reset_noise = "on"
+
+[learner]
+num_envs = 4096
+
+[learner.window]
+horizon = 64
+act_noise = 0.05
+max_episode_steps = 1000
+remat = true
+group_stats = true
+
+[learner.targets]
+mirror_loss = 0.1
+
+[learner.critic]
+value_bound = true
+
+[learner.optim]
+lr = 2e-4
+
+[learner.schedule]
+warmup_steps = 100
+decay_steps = 16000
+decay_to = 1.0
+
+[run]
+seed = 0
+updates = 6000
+ckpt_every = 500
+
+[eval]
+protocol = "lafan1_nominal_origin"
+extra_protocols = ["joystick_grid", "joystick_grid_dr"]
+every = 500
+dense_until = 2000
+dense_every = 250

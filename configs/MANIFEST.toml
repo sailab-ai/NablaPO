@@ -1,0 +1,322 @@
+# Approved technique blocks, configs and evaluation protocols of configs/ (each entry names its source and approval).
+# approved_by / approved = "pending": not yet approved by the owner; a release with such an entry fails
+# tools/check_configs.py --release.
+
+[[technique]]
+name = "pods_targets"
+path = "tech/pods_targets.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Section 5.2 'Multistep regression with gradient-derived action targets'; Appendix D, Table 10 (Action targets)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "cotangent_clip"
+path = "tech/cotangent_clip.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Section 5.1 'Per-sample median-relative clipping'; Appendix D, Table 10 (Per-sample clipping)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "replay_starts"
+path = "tech/replay_starts.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Appendix D, Table 10 (Start states)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "critic_pre_state"
+path = "tech/critic_pre_state.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Appendix D, Table 10 (Critic)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "termination_penalty"
+path = "tech/termination_penalty.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Appendix D, Table 10 (Termination penalty); Eq. (3)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "return_resets"
+path = "tech/return_resets.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Appendix D, Table 10 (Reset sampling)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "actor_ema"
+path = "tech/actor_ema.toml"
+source = "∇Mimic, arXiv 2610.41654 v2, Appendix 'Hyperparameters and baselines' (policy averaging)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "mask_after_done"
+path = "tech/mask_after_done.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Algorithm 1 and Section 5.1 (survival mask)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "residual_actions"
+path = "tech/residual_actions.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Section 'Residual actions'; Appendix D, Table 10 (Actions)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "anchor_to_decoder"
+path = "tech/anchor_to_decoder.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Appendix D, Table 10 (Actor)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "paper/nablamimic_arxiv_v1/lafan1_residual.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Appendix D, Table 10; LAFAN1 main figure and table"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "paper/nablamimic_arxiv_v1/lafan1_absolute.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Section 'Main result'; absolute-action rows of the LAFAN1 table"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "paper/nablamimic_arxiv_v1/lafan1_absolute_mjw.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Section 'Same algorithm, two simulators'"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "paper/nablamimic_arxiv_v1/lafan1_residual_mjw.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Section 'Same algorithm, two simulators'"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "paper/nablamimic_arxiv_v1/ablations/h32.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Section 'Window length'; ablation table"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "paper/nablamimic_arxiv_v1/ablations/no_clip.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, ablation table"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "paper/nablamimic_arxiv_v1/ablations/no_pods.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, ablation table"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "paper/nablamimic_arxiv_v1/ablations/no_replay.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, ablation table"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "paper/nablamimic_arxiv_v1/ablations/uniform_resets.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, ablation table"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[protocol]]
+path = "eval/lafan1_nominal_v1.toml"
+source = "∇Mimic, arXiv 2610.41654 v1, Appendix 'Evaluation protocol'"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "paper/nablamimic_arxiv_v2/lafan1_residual_ema_w100.toml"
+source = "∇Mimic, arXiv 2610.41654 v2, LAFAN1 table, earlier-recipe row"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "muon_actor"
+path = "tech/muon_actor.toml"
+source = "∇Mimic, arXiv 2610.41654 v2 and the ∇PO paper, hyperparameter table (actor optimizer)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "mup_silu_layernorm"
+path = "tech/mup_silu_layernorm.toml"
+source = "∇Mimic, arXiv 2610.41654 v2 and the ∇PO paper, hyperparameter table (networks)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "bf16_matmuls"
+path = "tech/bf16_matmuls.toml"
+source = "∇Mimic, arXiv 2610.41654 v2 and the ∇PO paper, hyperparameter table (matrix products)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "lr_boost"
+path = "tech/lr_boost.toml"
+source = "∇Mimic, arXiv 2610.41654 v2 and the ∇PO paper, hyperparameter table (learning-rate schedule)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "lr_hold_cosine"
+path = "tech/lr_hold_cosine.toml"
+source = "∇Mimic, arXiv 2610.41654 v2 and the ∇PO paper, hyperparameter table (learning-rate schedule)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "late_lr_drop"
+path = "tech/late_lr_drop.toml"
+source = "∇Mimic, arXiv 2610.41654 v2 and the ∇PO paper, hyperparameter table (learning-rate schedule)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "eval_guided_resets"
+path = "tech/eval_guided_resets.toml"
+source = "∇Mimic, arXiv 2610.41654 v2 and the ∇PO paper, hyperparameter table (reset sampling)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "applied_action_obs"
+path = "tech/applied_action_obs.toml"
+source = "∇Mimic, arXiv 2610.41654 v2 and the ∇PO paper, task details (observations)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[technique]]
+name = "domain_randomization"
+path = "tech/domain_randomization.toml"
+source = "∇Mimic, arXiv 2610.41654 v2 and the ∇PO paper, task details (domain randomisation); also ∇Mimic v1 Appendix A"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "paper/nablamimic_arxiv_v2/lafan1_tracking.toml"
+source = "∇Mimic, arXiv 2610.41654 v2 and the ∇PO paper, final LAFAN1 tracking configuration (trained with the reference velocity at the body CoM, no value bound)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "lafan1_tracking.toml"
+source = "∇Mimic, arXiv 2610.41654 v1 and v2 (techniques); the v2 LAFAN1 tracking configuration with continuation window starts (no replay collector) and the reference velocity at the body origin in training"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "demos/tracking_lafan1.toml"
+source = "∇Mimic, arXiv 2610.41654 v2 and the ∇PO paper, final LAFAN1 tracking configuration, on NablaEngine's forest engine"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[protocol]]
+path = "eval/lafan1_nominal_origin.toml"
+source = "∇Mimic, arXiv 2610.41654 v2 and the ∇PO paper, evaluation paragraph / reward-table caption note (returns scored with the body-origin velocity)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "bench/default.toml"
+source = "generic bench defaults of the internal preview; no paper configuration"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[protocol]]
+path = "eval/bench_nominal.toml"
+source = "the deterministic evaluation of the internal preview bench trainer"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "bench/wm_imagine.toml"
+source = "WM mode example on the bench family (wm.mode = both): 64-step windows through the world model fit online on the collector's replay, a direct actor step; library demo"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "bench/wm_jac.toml"
+source = "WM mode example on the bench family (wm.mode = backward): the simulator's windows and action targets with each step's derivatives from the world model fit online; library demo"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[protocol]]
+path = "eval/terrain_lanes.toml"
+source = "generic terrain evaluation of this library (per type and level success and falls); the paper's terrain acceptance is not published as a protocol"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "demos/terrain_minimal.toml"
+source = "a minimal example of the terrain interface: flat, rough and stairs lanes over 10 levels (stairs up to 23 cm risers), a 16 x 9 height scan at 0.1 m, default-pose actions, 2048 windows per update; the learner technique blocks of its techniques list, everything else generic defaults; library demo"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[protocol]]
+path = "eval/terrain_stand_step.toml"
+source = "generic scripted terrain evaluation of this library (stand, then a speed step); no paper protocol"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[protocol]]
+path = "eval/terrain_flat_steady.toml"
+source = "generic scripted terrain evaluation of this library (steady speeds on flat ground); no paper protocol"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "demos/joystick_early.toml"
+source = "joystick demo, early version (a minimal example of the joystick interface); no paper configuration. Its reward terms, the gait clock and tables, the arm-term group, the anti-trip / symmetry terms and the learner settings were approved item by item by the owner on 2026-11-25, the task's base terms (command tracking, posture, foot terms, action rate, joint limit, value bound, velocity guard) on 2026-11-29 (docs/results/demos/joystick_reward_terms.md); two items are off in this config: the walking arm-pose term and high-speed double support"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "demos/joystick_early_wm.toml"
+source = "WM mode example on the joystick demo: demos/joystick_early.toml with wm.mode = backward; as there, the walking arm-pose term and high-speed double support are off"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "demos/joint_joystick_lafan1.toml"
+source = "joint joystick + motion demo (a minimal example of the joint interface); no paper configuration: the joystick demo's task, reward terms, DR and learner settings for the joystick episodes, the tracking family's published reward terms and residual actions for the LAFAN1 episodes; the network recipe of the tracking demo (mup_silu_layernorm) and per-episode-type batch statistics (learner.window.group_stats)"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[protocol]]
+path = "eval/joystick_grid.toml"
+source = "evaluation of the joystick demo: command tracking and falls across its command range, no DR"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[protocol]]
+path = "eval/joystick_grid_dr.toml"
+source = "evaluation of the joystick demo: command tracking and falls across its command range with the training DR"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "demos/hoi_box.toml"
+source = "a minimal example of the HOI interface: a 2 kg box walked to, lifted and carried along one OmniRetarget clip with exact gradients; the learner settings of demos/tracking_lafan1.toml; the reward weights are the HOI family's recommended defaults (stated explicitly in [task.reward]); library demo"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[config]]
+path = "demos/hoi_box_wm.toml"
+source = "WM mode example on the HOI demo: demos/hoi_box.toml with wm.mode = backward; library demo"
+approved_by = "user"
+approved = "2026-11-30"
+
+[[protocol]]
+path = "eval/hoi_box_nominal.toml"
+source = "evaluation of the HOI box demo with a strict success definition: no fall, box position error < 0.2 m and orientation error < 30 deg at every step"
+approved_by = "user"
+approved = "2026-11-30"

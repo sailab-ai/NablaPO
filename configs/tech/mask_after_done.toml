@@ -1,0 +1,10 @@
+name = "mask_after_done"
+help = "an episode end inside a window ends that environment's contribution to the window objective"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+
+[sets]
+"learner.window.mask_after_done" = true

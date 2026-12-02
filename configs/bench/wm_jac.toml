@@ -1,0 +1,95 @@
+# The bench WM example "jac" of the internal preview: the simulator windows and action targets of the bench
+# learner with each step's derivatives taken from a world model fit online on a collector's replay (8192 envs, 500
+# steps); no surrogate gradient through the action clamp; 2000 updates.
+techniques = []
+
+[task]
+family = "bench"
+env = "cheetah-run"
+squash = "clip"
+clamp_grad = "none"
+
+[learner]
+num_envs = 512
+gamma = 0.99
+
+[learner.window]
+horizon = 8
+act_noise = 0.2
+cot_clip = 0.0
+restart_value = false
+max_episode_steps = 1000
+remat = true
+
+[learner.targets]
+enabled = true
+steps = 8
+windows = 1
+step_rms = 0.1
+step_floor = 0.3
+lr = 6e-4
+batch = 4096
+clip = 3.0
+action_bound = 0.0
+
+[learner.critic]
+hidden = [256, 128]
+lam = 0.95
+epochs = 5
+minibatches = 4
+state = "pre"
+init = "he"
+activation = "silu"
+out_scale = 0.01
+norm_kind = "count"
+norm_eps = 1e-8
+norm_source = "pre"
+grad_clip = 1.0
+
+[learner.optim]
+lr = 2e-4
+b1 = 0.9
+b2 = 0.95
+global_clip = 0.0
+elem_clip = 0.0
+
+[learner.schedule]
+warmup_steps = 100
+decay_steps = 2000
+decay_to = 0.1
+
+[learner.ema]
+decay = 0.999
+warmup = true
+
+[learner.actor]
+hidden = [256, 256, 256]
+activation = "silu"
+init = "he"
+out_scale = 0.01
+input_norm = true
+precision = "tf32"
+
+[learner.collector]
+replay_steps = 500
+envs = 8192
+noise = 0.1
+utd = 0.4
+
+[sampler]
+start = "continue"
+env_reset_every = 16
+
+[wm]
+mode = "backward"
+arch = "it"
+lr_const = true
+
+[run]
+updates = 2000
+ckpt_every = 100
+log_every = 20
+
+[eval]
+protocol = "bench_nominal"
+every = 100

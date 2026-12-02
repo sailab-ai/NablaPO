@@ -1,0 +1,14 @@
+name = "domain_randomization"
+help = "per-episode foot friction, joint-encoder bias and torso centre-of-mass offset, observation noise and reset noise at their default ranges"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+
+[sets]
+"task.dr.friction" = "on"
+"task.dr.enc_bias" = "on"
+"task.dr.com" = "on"
+"task.dr.obs_noise" = "on"
+"task.dr.reset_noise" = "on"

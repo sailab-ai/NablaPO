@@ -1,0 +1,8 @@
+# Ablation of lafan1_absolute.toml: H = 32 windows instead of 64; 1.5 h.
+base = "../lafan1_absolute.toml"
+
+[learner.window]
+horizon = 32
+
+[run]
+hours = 1.5

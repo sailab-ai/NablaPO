@@ -1,0 +1,8 @@
+name = "lafan1_nominal_v1"
+help = "every clip of the library once from its first frame with the deterministic actor, no domain randomisation, observation or reset noise, MuJoCo Warp forward physics with 10 solver iterations and fp32 matmuls; the action-rate term on the commanded setpoints"
+family = "tracking"
+physics = "warp"
+solver_iterations = 10
+precision = "fp32"
+starts = "clip_starts"
+seed = 1

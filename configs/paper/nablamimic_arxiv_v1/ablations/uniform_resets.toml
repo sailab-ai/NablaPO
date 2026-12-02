@@ -1,0 +1,8 @@
+# Ablation of lafan1_absolute.toml: uniform resets (over bins) instead of return-weighted reset sampling; 1.5 h.
+base = "../lafan1_absolute.toml"
+
+[sampler]
+reset = "uniform"
+
+[run]
+hours = 1.5

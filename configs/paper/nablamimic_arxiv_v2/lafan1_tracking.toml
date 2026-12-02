@@ -1,0 +1,39 @@
+# LAFAN1 motion tracking on the G1 with residual actions on NablaEngine, the final configuration of the paper's later
+# version and of the ∇PO paper: the v1 learner with a Polyak-averaged actor, Muon on the actor's hidden matrices, muP /
+# SiLU / LayerNorm networks with bf16 matrix products, 2048 windows per update with action noise 0.1, the applied
+# action in the observation, an early x3 policy learning-rate boost, a held then cosine schedule with a late drop, and
+# evaluation-guided resets. Training uses the reference velocity at each body's centre of mass and no value bound; the
+# papers score returns with the velocity at the body origin (configs/eval/lafan1_nominal_origin.toml). 24000 updates.
+techniques = ["pods_targets", "cotangent_clip", "replay_starts", "critic_pre_state", "termination_penalty",
+              "return_resets", "actor_ema", "anchor_to_decoder", "residual_actions", "domain_randomization",
+              "applied_action_obs", "muon_actor", "mup_silu_layernorm", "bf16_matmuls", "lr_boost", "lr_hold_cosine",
+              "late_lr_drop", "eval_guided_resets"]
+
+[task]
+family = "tracking"
+physics = "engine"
+solver_iterations = 10
+engine = "tree"
+
+[learner]
+num_envs = 2048
+
+[learner.window]
+horizon = 64
+act_noise = 0.1
+remat = false
+
+[learner.optim]
+lr = 2e-4
+
+[learner.schedule]
+warmup_steps = 100
+
+[run]
+seed = 0
+updates = 24000
+ckpt_every = 250
+
+[eval]
+protocol = "lafan1_nominal_v1"
+extra_protocols = ["lafan1_nominal_origin"]

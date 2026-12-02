@@ -1,0 +1,3 @@
+# The residual-action variant of lafan1_absolute_mjw.toml (the method on the other simulator).
+base = "lafan1_absolute_mjw.toml"
+techniques = ["residual_actions"]

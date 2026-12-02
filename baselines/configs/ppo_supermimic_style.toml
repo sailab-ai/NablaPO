@@ -1,0 +1,12 @@
+# PPO with SuperMimic-style choices on the environment of ppo_beyondmimic.toml: SuperMimic's encoder-decoder actor
+# (2048-1024-512-256, latent 32; the whole goal into the encoder), critic 256-128, the return-weighted reset sampler
+# over 1 s bins, 8192 environments.
+task_config = "../../configs/paper/nablamimic_arxiv_v1/lafan1_absolute.toml"
+
+[ppo]
+arch = "enc_dec"
+hidden = [2048, 1024, 512, 256]
+critic_hidden = [256, 128]
+num_envs = 8192
+reset_sampling = "std"
+hours = 6.0

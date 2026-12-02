@@ -1,0 +1,12 @@
+# shac.toml on MuJoCo Warp with the backward conventions of configs/paper/nablamimic_arxiv_v1/lafan1_absolute_mjw.toml
+# (the windows are not rematerialised); stops at SHAC's gradient guard, at the latest after 3 h.
+base = "shac.toml"
+
+[task]
+physics = "warp"
+warp_adj_normal = 3
+warp_adj_parallel = 1
+warp_ift_solve = 1
+
+[learner.window]
+remat = false

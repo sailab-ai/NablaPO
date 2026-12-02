@@ -1,0 +1,14 @@
+name = "joystick_grid"
+help = "15 velocity commands across the joystick demo's range, each held for 10 s from a standing start with the deterministic actor, no domain randomisation or noise, NablaEngine with 10 solver iterations and fp32 matmuls; realized velocity (mean over the last 8 s) against the command, and falls"
+family = "joystick"
+physics = "engine"
+solver_iterations = 10
+precision = "fp32"
+seed = 1
+dr = "off"
+reps = 1
+steps = 500
+settle = 100
+cases = [[0.0, 0.0, 0.0], [-0.8, 0.0, 0.0], [-0.4, 0.0, 0.0], [0.2, 0.0, 0.0], [0.5, 0.0, 0.0], [0.8, 0.0, 0.0],
+         [1.2, 0.0, 0.0], [0.0, 0.4, 0.0], [0.0, -0.4, 0.0], [0.0, 0.0, 0.8], [0.0, 0.0, -0.8], [0.0, 0.0, 1.2],
+         [0.5, 0.0, 0.5], [0.8, 0.2, -0.4], [-0.4, -0.2, 0.4]]

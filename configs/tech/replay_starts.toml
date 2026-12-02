@@ -1,0 +1,17 @@
+name = "replay_starts"
+help = "a data collector runs the noisy policy and fills a FIFO replay of states; every update's windows start from states drawn uniformly from it"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+replay_steps = 1000
+envs = 4096
+noise = 0.1
+utd = 0.4
+
+[sets]
+"learner.collector.replay_steps" = "{replay_steps}"
+"learner.collector.envs" = "{envs}"
+"learner.collector.noise" = "{noise}"
+"learner.collector.utd" = "{utd}"

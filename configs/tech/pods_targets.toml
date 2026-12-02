@@ -1,0 +1,22 @@
+name = "pods_targets"
+help = "multistep regression of the actor onto gradient-derived action targets a + eta dJ/da, eta set by a target RMS setpoint step that follows the learning-rate cosine down to a floor"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+steps = 8
+windows = 1
+step_rms = 0.03
+step_floor = 0.3
+lr = 6e-4
+batch = 16384
+
+[sets]
+"learner.targets.enabled" = true
+"learner.targets.steps" = "{steps}"
+"learner.targets.windows" = "{windows}"
+"learner.targets.step_rms" = "{step_rms}"
+"learner.targets.step_floor" = "{step_floor}"
+"learner.targets.lr" = "{lr}"
+"learner.targets.batch" = "{batch}"

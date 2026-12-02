@@ -1,0 +1,9 @@
+# Ablation of lafan1_absolute.toml: no replay starts (windows continue from the previous window's end state); 1.5 h.
+base = "../lafan1_absolute.toml"
+
+[learner.collector]
+replay_steps = 0
+envs = 0
+
+[run]
+hours = 1.5

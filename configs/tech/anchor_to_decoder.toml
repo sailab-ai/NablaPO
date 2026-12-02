@@ -1,0 +1,11 @@
+name = "anchor_to_decoder"
+help = "the anchor orientation goes to the decoder beside the history, so the goal encoder sees only the future reference frames (and its window outputs are computed before the scan)"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+
+[sets]
+"task.anchor_to_decoder" = true
+"learner.window.hoist_encoder" = true

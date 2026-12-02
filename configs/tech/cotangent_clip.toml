@@ -1,0 +1,11 @@
+name = "cotangent_clip"
+help = "per-sample clipping of the action cotangent to kappa times the batch median at every step of the backward pass, and of the action-target gradients"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+kappa = 3.0
+
+[sets]
+"learner.window.cot_clip" = "{kappa}"

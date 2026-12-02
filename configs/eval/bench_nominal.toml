@@ -1,0 +1,5 @@
+name = "bench_nominal"
+help = "the deterministic policy in the training environment (NablaEngine) from the task's own resets for the task's episode length, 128 episodes; the mean undiscounted return"
+family = "bench"
+envs = 128
+seed = 1

@@ -1,0 +1,43 @@
+# LAFAN1 motion tracking on the G1 with residual actions on NablaEngine with a Polyak-averaged actor, a 100-update
+# warmup and no survival mask (the "earlier recipe" of the paper's later version), 3 h of training on one GPU. The LAFAN1
+# directory is given by task.data_dir or $LAFAN1_G1_DIR.
+techniques = ["pods_targets", "cotangent_clip", "replay_starts", "critic_pre_state", "termination_penalty",
+              "return_resets", "actor_ema", "anchor_to_decoder", "residual_actions"]
+
+[task]
+family = "tracking"
+physics = "engine"
+solver_iterations = 10
+engine = "tree"
+
+[task.dr]
+friction = "on"
+enc_bias = "on"
+com = "on"
+obs_noise = "on"
+reset_noise = "on"
+
+[learner]
+num_envs = 4096
+
+[learner.window]
+horizon = 64
+act_noise = 0.05
+remat = false
+
+[learner.optim]
+lr = 2e-4
+
+[learner.schedule]
+warmup_steps = 100
+decay_steps = 16000
+decay_to = 0.1
+
+[run]
+seed = 0
+updates = 400000
+hours = 3.0
+ckpt_every = 250
+
+[eval]
+protocol = "lafan1_nominal_v1"

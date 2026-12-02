@@ -1,0 +1,11 @@
+name = "lr_boost"
+help = "an early boost of the policy learning rates: x mult for the first updates, then linearly back to x1; follows BlinkMimic"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+boost = [3.0, 500.0, 300.0]
+
+[sets]
+"learner.schedule.boost" = "{boost}"

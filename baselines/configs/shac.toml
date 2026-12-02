@@ -1,0 +1,75 @@
+# SHAC (Xu et al. 2022, arXiv:2204.07137) with its published update rule and gradient guard, on the environment of
+# configs/paper/nablamimic_arxiv_v1/lafan1_absolute.toml (NablaEngine): the same actor (encoder-decoder
+# 2048-1024-512-256), critic, 4096 environments, learning-rate schedule and action noise. SHAC's algorithm: windows of
+# 32 steps continued across updates (no replay, no collector), one Adam step on the actor's window gradient (no action
+# targets, no per-sample clipping, no termination penalty), the gradient clipped by its global norm only, TD(0.95)
+# critic, the actor's inputs normalised by running statistics, uniform resets over frames. Training stops at SHAC's
+# exploding-gradient guard: the first update whose actor gradient norm is non-finite or above 1e6 (not applied;
+# OUT/HALTED), at the latest after 3 h.
+techniques = []
+
+[task]
+family = "tracking"
+physics = "engine"
+solver_iterations = 10
+engine = "tree"
+
+[task.dr]
+friction = "on"
+enc_bias = "on"
+com = "on"
+obs_noise = "on"
+reset_noise = "on"
+
+[learner]
+num_envs = 4096
+gamma = 0.99
+
+[learner.window]
+horizon = 32
+act_noise = 0.05
+remat = true
+max_episode_steps = 500
+truncation_value = "next"
+cot_clip = 0.0
+term_penalty = 0.0
+mask_after_done = false
+
+[learner.targets]
+enabled = false
+
+[learner.critic]
+state = "post"
+lam = 0.95
+epochs = 5
+minibatches = 4
+
+[learner.collector]
+replay_steps = 0
+envs = 0
+
+[learner.optim]
+lr = 2e-4
+elem_clip = 0.0
+halt_grad_norm = 1e6
+
+[learner.actor]
+input_ema = 0.01
+
+[learner.schedule]
+warmup_steps = 500
+decay_steps = 16000
+decay_to = 0.1
+
+[sampler]
+reset = "uniform"
+uniform_over = "frames"
+
+[run]
+seed = 0
+updates = 400000
+hours = 3.0
+ckpt_every = 250
+
+[eval]
+protocol = "lafan1_nominal_v1"

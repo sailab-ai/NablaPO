@@ -1,0 +1,38 @@
+# Multi-terrain demo, minimal: one G1 policy for the basic generator's flat, rough and stairs lanes over 10 levels
+# (stairs up to 23 cm risers), from proprioception and a 16 x 9 height scan at 0.1 m, with default-pose actions and
+# 2048 windows per update, on the learner's technique blocks (action targets,
+# per-sample clipping, replay starts, a critic on the pre-transition state, actor EMA, Muon, muP / SiLU / LayerNorm
+# networks, bf16 matrix products, 64-step windows); a replay of 250 collector steps of 2048 envs, so the demo fits a
+# 24 GB GPU. No curriculum: every level is open from the start. The task's reward is its code default, the posture
+# term included. Evaluated inside training per type and level (configs/eval/terrain_lanes.toml) and on two scripted
+# scenarios (configs/eval/terrain_stand_step.toml, terrain_flat_steady.toml).
+techniques = ["pods_targets", "cotangent_clip", "replay_starts", "critic_pre_state", "actor_ema", "muon_actor",
+              "mup_silu_layernorm", "bf16_matmuls"]
+
+[tech.replay_starts]
+replay_steps = 250
+envs = 2048
+
+[task]
+family = "terrain"
+types = ["flat", "rough", "stairs"]
+levels = 10
+
+[learner]
+num_envs = 2048
+
+[learner.window]
+horizon = 64
+max_episode_steps = 750
+
+[run]
+seed = 0
+updates = 1500
+ckpt_every = 250
+
+[eval]
+protocol = "terrain_lanes"
+extra_protocols = ["terrain_stand_step", "terrain_flat_steady"]
+every = 250
+dense_until = 1000
+dense_every = 100

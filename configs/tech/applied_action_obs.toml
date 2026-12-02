@@ -1,0 +1,10 @@
+name = "applied_action_obs"
+help = "the previous-action observation is the action as applied (clipped to the setpoint range)"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+
+[sets]
+"task.obs_applied_action" = true

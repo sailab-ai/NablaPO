@@ -1,0 +1,11 @@
+name = "late_lr_drop"
+help = "the policy learning rates capped at a small fraction of their base value from a late update on"
+requires = []
+conflicts = []
+overrides = []
+
+[params]
+drop = [16000.0, 0.02]
+
+[sets]
+"learner.schedule.drop" = "{drop}"

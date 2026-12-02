@@ -1,0 +1,26 @@
+# BeyondMimic-style PPO on the environment of configs/paper/nablamimic_arxiv_v1/lafan1_absolute.toml (NablaEngine
+# forward only): MLP actor and critic 512-256-128, BeyondMimic's adaptive failure sampling over 1 s bins, 4096
+# environments; rsl_rl's PPO with the BeyondMimic / mjlab motion-tracking settings, 6 h of training. Light checkpoints
+# every 2 min in the first hour, then every 15 min.
+task_config = "../../configs/paper/nablamimic_arxiv_v1/lafan1_absolute.toml"
+
+[ppo]
+hidden = [512, 256, 128]
+num_envs = 4096
+steps = 24
+epochs = 5
+minibatches = 4
+lr = 1e-3
+desired_kl = 0.01
+clip = 0.2
+value_coef = 1.0
+entropy = 0.005
+gamma = 0.99
+lam = 0.95
+max_grad_norm = 1.0
+init_std = 1.0
+max_episode_steps = 500
+reset_sampling = "beyondmimic"
+hours = 6.0
+ckpt_minutes = 15.0
+ckpt_dense = [1.0, 2.0]

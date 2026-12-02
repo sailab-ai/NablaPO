@@ -1,0 +1,85 @@
+{
+ "format": "nablapo.result/1",
+ "what": "reproduction of the final LAFAN1 tracking configuration (step P3)",
+ "provenance": {
+  "nablapo": "0.1.0.dev0",
+  "library": "0.1.0.dev0",
+  "gpu": "one NVIDIA H100 80GB per run",
+  "physics": "NablaEngine 0.1.0 (c61a6fe)",
+  "date": "2026-11-26",
+  "evaluation": "configs/eval/lafan1_nominal_origin.toml, every 250 updates in the first hour of training, then every 1000, and at 24000",
+  "reference": "docs/results/reference/nablamimic_arxiv_v2_lafan1.json (curve set nom10o)"
+ },
+ "reference_minutes": {
+  "0.866": "5.9 +- 0.6",
+  "0.875": "7.5 +- 0.5",
+  "0.882": "11.1 +- 1.2",
+  "0.9": "23.3 +- 1.1",
+  "0.92": "49.5 +- 3.2",
+  "return_24000": "0.9304 +- 0.0030"
+ },
+ "runs": {
+  "final configuration, seed 0": {
+   "config": "configs/paper/nablamimic_arxiv_v2/lafan1_tracking.toml",
+   "minutes_to": {
+    "0.866": 6.5,
+    "0.875": 7.99,
+    "0.882": 10.9,
+    "0.9": 26.2,
+    "0.92": 67.0
+   },
+   "updates_to": {
+    "0.866": 1449,
+    "0.875": 1784,
+    "0.882": 2437,
+    "0.9": 5860,
+    "0.92": 15042
+   },
+   "return_24000": 0.9265,
+   "failed_clips_24000": 0
+  },
+  "final configuration, seed 1": {
+   "config": "configs/paper/nablamimic_arxiv_v2/lafan1_tracking.toml",
+   "minutes_to": {
+    "0.866": 5.88,
+    "0.875": 7.82,
+    "0.882": 11.55,
+    "0.9": 22.87,
+    "0.92": 39.38
+   },
+   "updates_to": {
+    "0.866": 1276,
+    "0.875": 1711,
+    "0.882": 2546,
+    "0.9": 5090,
+    "0.92": 8791
+   },
+   "return_24000": 0.9282,
+   "failed_clips_24000": 0
+  },
+  "final configuration, seed 2": {
+   "config": "configs/paper/nablamimic_arxiv_v2/lafan1_tracking.toml",
+   "minutes_to": {
+    "0.866": 5.63,
+    "0.875": 7.73,
+    "0.882": 9.74,
+    "0.9": 26.26,
+    "0.92": 53.6
+   },
+   "updates_to": {
+    "0.866": 1223,
+    "0.875": 1690,
+    "0.882": 2136,
+    "0.9": 5826,
+    "0.92": 11939
+   },
+   "return_24000": 0.9298,
+   "failed_clips_24000": 0
+  }
+ },
+ "policy_loader": {
+  "run": "final configuration, seed 0, update 24000",
+  "max_abs_diff_fp32_cpu": 8.6e-06,
+  "action_rms": 1.055
+ }
+}

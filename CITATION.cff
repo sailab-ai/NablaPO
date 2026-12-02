@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it and the papers whose methods it implements, as below."
+type: software
+title: "NablaPO"
+abstract: >-
+  First-order policy optimization that backpropagates the return through an exact differentiable simulator
+  (NablaEngine or a patched MuJoCo Warp), with per-sample action-gradient clipping and multistep action-target
+  regression, and task families built on one task interface.
+authors:
+  - name: "The NablaPO Authors"
+version: 0.1.0
+license: Apache-2.0
+repository-code: "https://github.com/sailab-ai/NablaPO"
+keywords:
+  - policy optimization
+  - differentiable simulation
+  - humanoid
+  - motion tracking
+  - reinforcement learning
+  - JAX
+  - MuJoCo
+references:
+  - type: article
+    title: "∇Mimic: Ultra-Efficient Humanoid Control with Differentiable Simulation"
+    authors:
+      - family-names: Lu
+        given-names: Weyl
+      - family-names: Chen
+        given-names: Yubei
+    journal: "arXiv preprint arXiv:2610.41654"
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2610.41654"

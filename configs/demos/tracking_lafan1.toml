@@ -1,0 +1,11 @@
+# Tracking demo: one policy for all LAFAN1 clips on the G1. The papers' final configuration
+# (paper/nablamimic_arxiv_v2/lafan1_tracking.toml) on NablaEngine's forest engine (the default since NablaEngine 1.0).
+# Give the LAFAN1 directory with task.data_dir or $LAFAN1_G1_DIR.
+base = "../paper/nablamimic_arxiv_v2/lafan1_tracking.toml"
+
+[task]
+engine = "forest"
+
+[eval]
+protocol = "lafan1_nominal_origin"
+extra_protocols = ["lafan1_nominal_v1"]

@@ -1,0 +1,6 @@
+name = "terrain_stand_step"
+help = "scripted commands on the first flat tile, no DR, no observation noise: 1 s with a zero command, then a step to 0.5 / 0.75 / 1.0 m/s held for 4 s, 16 episodes each; falls, and per command segment the forward speed and its error after the segment's first second"
+family = "terrain"
+scenario = "stand_step"
+envs = 16
+seed = 1

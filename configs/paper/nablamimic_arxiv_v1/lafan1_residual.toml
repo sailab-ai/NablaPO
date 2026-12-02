@@ -1,0 +1,5 @@
+# LAFAN1 motion tracking on the G1 with residual actions (setpoints around the next reference frame) on NablaEngine,
+# the paper's main configuration (Appendix D, Table 10), 3 h of training on one GPU: lafan1_absolute.toml with
+# residual actions. The LAFAN1 directory is given by task.data_dir or $LAFAN1_G1_DIR.
+base = "lafan1_absolute.toml"
+techniques = ["residual_actions"]
