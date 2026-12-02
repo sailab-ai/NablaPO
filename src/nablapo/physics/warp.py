@@ -67,17 +67,20 @@ def _accum(a: wp.array2d(dtype=float), out: wp.array2d(dtype=float)):
 class _Sim:
     """MJWarp model and forward/backward buffers for one device and batch size."""
 
-    def __init__(self, mjm, nworld, foot_pairs, torso_id, nconmax, njmax):
+    def __init__(self, mjm, nworld, foot_pairs, torso_id, nconmax, njmax, forward_only=False):
+        """forward_only: only the forward's data (no per-substep copies and backward context; backward raises)."""
         mjd = mujoco.MjData(mjm)
         mujoco.mj_forward(mjm, mjd)
         self.m = mjw.put_model(mjm, batch_sizes={"pair_friction": nworld, "body_ipos": nworld})
         self.m.opt.warn_overflow = 0
         kw = dict(nworld=nworld, nconmax=nconmax, njmax=njmax)
         self.df = mjw.put_data(mjm, mjd, **kw)
-        self.D = [mjw.put_data(mjm, mjd, **kw) for _ in range(SUBSTEPS + 1)]
-        for a in (self.D[0].qpos, self.D[0].qvel, self.D[0].ctrl):
-            a.requires_grad = True
-        self.bc = mjw.create_backward_context(self.m, self.D[0])
+        self.forward_only = forward_only
+        if not forward_only:
+            self.D = [mjw.put_data(mjm, mjd, **kw) for _ in range(SUBSTEPS + 1)]
+            for a in (self.D[0].qpos, self.D[0].qvel, self.D[0].ctrl):
+                a.requires_grad = True
+            self.bc = mjw.create_backward_context(self.m, self.D[0])
         self.foot_pairs = wp.array(np.asarray(foot_pairs, np.int32), dtype=int)
         self.torso = int(torso_id)
         self.base_ipos = wp.vec3(*mjm.body_ipos[torso_id].astype(np.float32))
@@ -177,11 +180,12 @@ def mjx_capacity(mjm):
 
 class WarpPhysics:
     def __init__(self, mjm, nworld, foot_pairs, torso_id, capacity_factor=2.0, nconmax=None, njmax=None,
-                 rne_vjp=False, warm_recompute=False):
+                 rne_vjp=False, warm_recompute=False, forward_only=False):
         """nconmax / njmax: contacts and constraint rows per world (default: capacity_factor x MJX's padding);
         rne_vjp: install physics._warp_rne (reverse-mode RNE VJP in the adjoint, same gradients);
         warm_recompute: the forward keeps each substep's converged acceleration as a residual and the backward's
-        recompute starts its solver there with one iteration (_Sim.backward_ws)."""
+        recompute starts its solver there with one iteration (_Sim.backward_ws); forward_only: evaluation physics
+        without the backward's buffers (about a sixth of the device memory; the forward is the same)."""
         import jax
         import jax.numpy as jnp
 
@@ -195,7 +199,7 @@ class WarpPhysics:
         mjw.enable_grad()
         dev = wp.get_device("cuda:0")
         with wp.ScopedDevice(dev):
-            self.sim = _Sim(mjm, nworld, foot_pairs, torso_id, self.nconmax, self.njmax)
+            self.sim = _Sim(mjm, nworld, foot_pairs, torso_id, self.nconmax, self.njmax, forward_only)
             self._warmup(warm_recompute)
             wp.synchronize_device(dev)
         sim = self.sim
@@ -267,6 +271,8 @@ class WarpPhysics:
         com = wp.zeros((nw, 3), dtype=float)
         s.forward(s.df.qpos, s.df.qvel, s.df.qacc_warmstart, s.df.ctrl, fr, com,
                   z(s.df.qpos), z(s.df.qvel), z(s.df.qvel))
+        if s.forward_only:
+            return
         s.backward(s.df.qpos, s.df.qvel, s.df.qacc_warmstart, s.df.ctrl, fr, com,
                    z(s.df.qpos), z(s.df.qvel), z(s.df.qpos), z(s.df.qvel), z(s.df.ctrl))
         if warm_recompute:

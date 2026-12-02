@@ -30,7 +30,9 @@ def env():
                                np.concatenate([np.full(L, L - 1), np.full(L, 2 * L - 1)]), ["a", "b"],
                                np.array([0, L]), 50.0, BODIES, {})
     cfg = TrackingConfig(anchor_to_decoder=True, residual_action=True, dr=TrackingDR(friction="on", obs_noise="on"))
-    return TrackingEnv(lib, cfg, SCENE)
+    e = TrackingEnv(lib, cfg, SCENE)
+    e.lib, e.body_names = lib, BODIES
+    return e
 
 
 def test_registered():
@@ -55,3 +57,35 @@ def test_interface(env):
     zs = e.static_goals(jnp.array([0, 5, 30]), 4)
     assert zs.shape == (4, 3, env.obs.goal_dim - env.obs.decoder_tail)
     assert float(env.max_reward) == pytest.approx(0.02 * 5.0)
+
+
+def test_compact_matches_full(env):
+    """task.library = compact on the same library: observations, static goals and reward terms equal the full tables'
+    to float32 rounding (MJX reference kinematics on the CPU)."""
+    import dataclasses
+
+    from nablapo.core.windows import batched
+    from nablapo.tasks.tracking.env import CompactTrackingEnv
+
+    lib = type("Lib", (), {})()
+    lib.qpos, lib.qvel, lib.last = np.asarray(env.ref_qpos), np.asarray(env.ref_qvel), np.asarray(env.ref_last)
+    lib.names, lib.starts, lib.bodies = env.lib_names, env.starts, env.body_names
+    for vp in ("com", "origin"):
+        full = env if vp == env.cfg.ref_vel_point else type(env)(env.lib, dataclasses.replace(env.cfg, ref_vel_point=vp),
+                                                                 SCENE)
+        comp = CompactTrackingEnv(lib, dataclasses.replace(full.cfg, library="compact"), SCENE)
+        assert comp.batched and set(comp.tables()) == {"ref_qpos", "ref_qvel", "ref_last"}
+        F, C = batched(full, full.tables()), batched(comp, comp.tables())
+        fr = jnp.array([0, 5, 30, 41])
+        keys = jax.random.split(jax.random.PRNGKey(0), 4)
+        s, sc = F["reset"](keys, fr), C["reset"](keys, fr)
+        ok = jax.random.split(jax.random.PRNGKey(1), 4)
+        for a, b in zip(F["policy_obs"](s, ok), C["policy_obs"](sc, ok)):
+            np.testing.assert_allclose(a, b, atol=2e-5)
+        np.testing.assert_allclose(F["critic_obs"](s), C["critic_obs"](sc), atol=2e-5)
+        a = 0.1 * jnp.ones((4, full.action_dim))
+        _, tf = F["reward"](s, s, a)
+        _, tc = C["reward"](sc, sc, a)
+        for k in tf:
+            np.testing.assert_allclose(tf[k], tc[k], atol=1e-6)
+        np.testing.assert_allclose(full.static_goals(fr, 4), comp.bind(comp.tables()).static_goals(fr, 4), atol=2e-5)

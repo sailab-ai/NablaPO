@@ -4,6 +4,36 @@ All notable changes to this project are listed here. The project follows semanti
 may change the public API (docs/api.md), with a deprecation warning for one minor release first where an alias is
 possible.
 
+## 0.1.1
+
+- BONES-SEED motion tracking: `task.dataset = "bones_seed"` with `scripts/download_bones_seed.sh` (the user's own
+  gated Hugging Face access, a pinned revision checked by sha256) and its converter
+  `python -m nablapo.tasks.tracking.bones_seed convert` (SuperMimic's filtered training set at raw root height, read
+  straight from the tarball, checked against the counts and hashes of the reported library).
+- `task.library = "compact"` (default `full`): the reference library as qpos, qvel and clip ends only, with the goal
+  features, anchor pose and tracked-body states computed on the device (`task.ref_kinematics`: NablaEngine's batched
+  kinematics or MJX). Tasks whose env functions act on whole batches can now take library resets (the trainer draws
+  resets through the batched functions).
+- Evaluation protocol `configs/eval/bones_seed_full_raw.toml` (SuperMimic's BONES-SEED benchmark) and the protocol keys
+  `dataset`, `library`, `batch`, `chunk`, `subset` and `per_clip` (batched evaluation of large libraries, per-clip
+  results in a sidecar file).
+- `tools/compare_reference.py --first-below METRIC THRESHOLD`: the first evaluated update below a threshold.
+- Large-library reset sampling: `sampler.draw = "bins"` (exact two-level draw: block, bin, valid frame; the
+  evaluation-guided focus and the frontier masses enter at bin level), `sampler.hard_floor_q` (quantile floor of the
+  bin statistic), `sampler.probe_reprobe` (failure-set mode of the evaluation-guided probes), `[sampler.exams]` (exam
+  columns of the data collector playing whole clips, the exam clip queue and frontier practice;
+  `nablapo.samplers.exams`, with a pre-exam hook), `sampler.start_exam_share` (window starts from the exam columns) and
+  `learner.collector.warmup` (collector steps before the first update, with any collector). All off by default;
+  existing configs are unchanged.
+- Learner options of the BONES-SEED recipe: phased action-target regression (`learner.targets.steps_early`), targets
+  clipped to the setpoint range (`learner.targets.clip_to_range`), an update-RMS cap on the regression optimizer
+  (`learner.targets.update_rms_clip`), a survival penalty in the actor objective (`learner.window.fail_penalty`,
+  `fail_tau`), fewer critic epochs late in training (`learner.critic.epochs_late`) and skip-and-count guards
+  (`learner.optim.skip_grad_norm`, `learner.critic.skip_loss`). Tasks: `TaskEnv.action_limits`, `action_shift`.
+- `wm.mode = "aux"` (the world model is fit but the windows keep exact derivatives), `wm.every`, `wm.precision`
+  (`bf16`, `bf16x`) and `wm.unroll`; pre-exams through the world model (`[wm.pre_exam]`, results to the exam
+  scheduler's hook) and the deployment stream of window starts (`[sampler.stream]`), in `nablapo.core.wm_play`.
+
 ## 0.1.0
 
 First public release.

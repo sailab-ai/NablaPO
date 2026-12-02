@@ -38,10 +38,34 @@ def info(phys):
     return {k: i.get(k) for k in ("version", "commit", "dirty", "key", "arch", "built", "consts_sha256", "engine")}
 
 
-def remat_policy():
-    """The engine's rematerialisation policy (saves only its step tapes)."""
+def remat_policy(*extra_names):
+    """The engine's rematerialisation policy (saves only its step tapes, and the caller's checkpoint_name values
+    extra_names)."""
     from nablaengine import jax_ffi
-    return jax_ffi.remat_policy()
+    return jax_ffi.remat_policy(*extra_names)
+
+
+REF_MODEL_FIELDS = ("nbody", "nq", "nv", "body_parentid", "body_jntadr", "jnt_type", "jnt_qposadr", "jnt_dofadr",
+                    "jnt_axis", "jnt_pos", "body_pos", "body_quat", "body_ipos", "body_iquat", "body_mass", "qpos0")
+
+
+def ref_kinematics(model, dr_pairs, dr_body, engine="forest"):
+    """NablaEngine's batched kinematics (jax_ffi.kinematics_forward: qpos, qvel, com -> qpos_n, xpos, xquat, cvel,
+    subtree_com) for `model`'s kinematic tree. The engine library is the one the training physics loaded (make), or is
+    loaded here for a copy of the model; its model must equal `model` on every field the kinematics reads."""
+    import copy
+
+    from nablaengine import jax_ffi
+    if not jax_ffi._STATE:
+        m = copy.deepcopy(model)
+        select(m, engine)
+        m.opt.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_SENSOR)
+        jax_ffi.init(model=m, foot_pairs=np.asarray(dr_pairs), com_body=m.body(int(dr_body)).name)
+    mk = jax_ffi._STATE["m"]
+    for k in REF_MODEL_FIELDS:
+        if not np.array_equal(getattr(model, k), getattr(mk, k)):
+            raise ValueError(f"reference kinematics: the engine's model differs from the env's in {k}")
+    return jax_ffi.kinematics_forward
 
 
 def diagnostics():

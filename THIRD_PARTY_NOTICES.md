@@ -132,6 +132,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### GR00T-WholeBodyControl / SONIC (source code: Apache License 2.0, Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES)
+
+<https://github.com/NVlabs/GR00T-WholeBodyControl>. `src/nablapo/tasks/tracking/bones_seed.py` copies the BONES-SEED
+motion-name filter list of `gear_sonic/data_process/filter_and_copy_bones_data.py` (plus one entry, "box"), marked in the
+code.
+
 ### NablaEngine
 
 A separate package (<https://github.com/sailab-ai/NablaEngine>, distribution `nablaengine`, import package
@@ -150,11 +156,16 @@ own notices; installed by `scripts/setup_env.sh`, not shipped here.
   MIT licence per its dataset card; the motions are retargeted from OMOMO; Yang et al., arXiv:2509.26633): downloaded by
   `scripts/download_omniretarget.sh`. `src/nablapo/tasks/hoi/scene.py` holds the size, centre and axes of the
   minimum-volume oriented box of the dataset's `largebox` mesh.
+- **BONES-SEED** (Hugging Face dataset `bones-studio/seed`, gated; Motion Data by Bones Studio), licensed for academic,
+  non-commercial use: downloaded with the user's own access and converted locally by `scripts/download_bones_seed.sh`
+  (`src/nablapo/tasks/tracking/bones_seed.py`). The repository holds only the sha256 of the source files
+  (`scripts/bones_seed.sha256`) and the counts and hashes of the converted library; no motion data, clip names or
+  per-motion results.
 
 ## Methods followed
 
 The code follows, and cites in its docstrings, these published works: SuperMimic (Liao et al. 2026, arXiv:2610.28480;
-environment, actor, reset sampling), SHAC (Xu et al. 2022, arXiv:2204.07137; baseline), PODS (Zamora Mora et al. 2021, "PODS: Policy Optimization via Differentiable Simulation"; action targets),
+environment, actor, reset sampling, the BONES-SEED filters and benchmark), SHAC (Xu et al. 2022, arXiv:2204.07137; baseline), PODS (Zamora Mora et al. 2021, "PODS: Policy Optimization via Differentiable Simulation"; action targets),
 BeyondMimic (Liao et al. 2025, arXiv:2508.08241; reward, observations, adaptive sampling), PPO (Schulman et al. 2017,
 arXiv:1707.06347; baseline), BlinkMimic (Chen 2026, <https://github.com/fuyichen0725/blinkmimic>; Muon on the actor, the early learning-rate boost and the evaluation-guided resets) and InstantTrack (its structured world model and its mirror augmentation, which
 `src/nablapo/wm/models.py` re-implements in JAX from their description; no InstantTrack code is used). The DeepMind

@@ -4,6 +4,14 @@ is inside when its value lies in the band widened by --tol.
 
   python tools/compare_reference.py RUN/eval_lafan1_nominal_v1.json \
       --ref docs/results/reference/nablamimic_arxiv_v1_lafan1.json --curve residual [--until-hours 1] [--json OUT]
+
+First-below mode (no reference needed): the first evaluated update whose METRIC is below THRESHOLD, e.g. the BONES-SEED
+headline, the first checkpoint with fewer than 20 failed motions; with --s-per-update S (the run's measured seconds per
+update on the card that sets the time scale, start-up excluded) also its equivalent minutes, update x S / 60, and with
+--return-at MIN the full_norm_return at that many equivalent minutes (linear in updates):
+
+  python tools/compare_reference.py RUN/eval_bones_seed_full_raw.json --first-below failed_clips 20 \
+      --s-per-update 0.208 --return-at 15
 """
 
 import argparse
@@ -82,11 +90,36 @@ def compare(eval_json, ref_json, curve, until_hours=None, until_update=None, tol
     return rows
 
 
+def first_below(eval_json, metric, threshold, s_per_update=None, return_at=None):
+    """{update, value, minutes} of the first evaluated update with metric < threshold (update None if none), and the
+    full_norm_return at return_at equivalent minutes."""
+    ev = json.load(open(eval_json))["results"]
+    us = sorted(int(k) for k in ev)
+    out = {"metric": metric, "threshold": threshold, "update": None, "evaluated": len(us)}
+    for u in us:
+        v = ev[str(u)][metric]
+        if v < threshold:
+            out.update(update=u, value=v)
+            if s_per_update:
+                out["minutes"] = round(u * s_per_update / 60, 2)
+            break
+    if return_at is not None and s_per_update:
+        u = return_at * 60 / s_per_update
+        if us and us[0] <= u <= us[-1]:
+            out[f"return_at_{return_at:g}min"] = round(float(np.interp(
+                u, us, [ev[str(x)]["full_norm_return"] for x in us])), 5)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("eval_json")
-    ap.add_argument("--ref", required=True)
-    ap.add_argument("--curve", required=True)
+    ap.add_argument("--ref", default=None)
+    ap.add_argument("--curve", default=None)
+    ap.add_argument("--first-below", nargs=2, default=None, metavar=("METRIC", "THRESHOLD"),
+                    help="report the first evaluated update with METRIC < THRESHOLD instead of comparing")
+    ap.add_argument("--s-per-update", type=float, default=None, help="first-below: seconds per update (minutes)")
+    ap.add_argument("--return-at", type=float, default=None, help="first-below: full_norm_return at these minutes")
     ap.add_argument("--set", default="curves", help="curve set of the reference file (curves, curves_origin)")
     ap.add_argument("--until-hours", type=float, default=None, help="only updates the reference reached by then")
     ap.add_argument("--until-update", type=int, default=None)
@@ -94,6 +127,14 @@ def main(argv=None):
     ap.add_argument("--json", default=None)
     ap.add_argument("--levels", type=float, nargs="+", default=None, help="also report the updates / minutes to these levels")
     a = ap.parse_args(argv)
+    if a.first_below:
+        res = first_below(a.eval_json, a.first_below[0], float(a.first_below[1]), a.s_per_update, a.return_at)
+        print(json.dumps(res))
+        if a.json:
+            json.dump(res, open(a.json, "w"), indent=1)
+        return 0 if res["update"] is not None else 1
+    if not (a.ref and a.curve):
+        ap.error("--ref and --curve (or --first-below)")
     rows = compare(a.eval_json, a.ref, a.curve, a.until_hours, a.until_update, a.tol, a.set)
     for r in rows:
         print(f"{r['update']:6d}  {r['value']:.4f}  ref [{r['ref_min']:.4f}, {r['ref_max']:.4f}] mean "

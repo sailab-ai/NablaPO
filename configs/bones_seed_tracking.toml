@@ -1,0 +1,121 @@
+# BONES-SEED motion tracking on the G1 (SuperMimic's filtered training set, 129,418 clips, raw root height; data:
+# scripts/download_bones_seed.sh): the LAFAN1 v2 learner on the compact library with a data collector of 8192 envs,
+# exact two-level reset draws over the library's bins with a difficulty floor, exams that play whole clips with
+# frontier practice and exam window starts, failure-set evaluation-guided resets, phased PODS targets clipped to the
+# setpoint range, an exact fail penalty, a skip-and-log divergence guard, late single-epoch critic fits, and an
+# auxiliary world model that only drives pre-exams and a deployment stream of window starts. Training physics: the
+# tree engine of NablaEngine. Budget 35 min of training on an RTX PRO 6000; the same job then evaluates the light
+# checkpoints of updates 2500-4500 on the full benchmark (configs/eval/bones_seed_full_raw.toml, about 4.5 min each).
+# Needs a GPU with >= 96 GB (JAX peak 72.6 GB with wm.pre_exam.batch = 4096, a memory-only key); on a 96 GB card set
+# XLA_PYTHON_CLIENT_MEM_FRACTION=0.85 (JAX's default 0.75 is below the peak) and XLA_PYTHON_CLIENT_PREALLOCATE=false.
+techniques = ["pods_targets", "cotangent_clip", "replay_starts", "critic_pre_state", "termination_penalty",
+              "return_resets", "actor_ema", "anchor_to_decoder", "residual_actions", "domain_randomization",
+              "applied_action_obs", "muon_actor", "mup_silu_layernorm", "bf16_matmuls", "lr_boost", "lr_hold_cosine",
+              "eval_guided_resets"]
+
+[tech.pods_targets]
+steps = 6
+
+[tech.replay_starts]
+envs = 8192
+
+[tech.lr_hold_cosine]
+end = 19000
+
+[tech.eval_guided_resets]
+start = 3500
+
+[task]
+family = "tracking"
+dataset = "bones_seed"
+library = "compact"
+physics = "engine"
+solver_iterations = 10
+engine = "tree"
+ref_vel_point = "origin"
+
+[learner]
+num_envs = 2048
+
+[learner.window]
+horizon = 32
+act_noise = 0.1
+remat = true
+hoist_encoder = true
+truncation_value = "pre"
+fail_penalty = [3.0, 2000]
+
+[learner.targets]
+steps_early = [8, 3500]
+clip_to_range = true
+update_rms_clip = 3.0
+
+[learner.critic]
+value_bound = true
+epochs_late = [1, 3000]
+skip_loss = 100.0
+
+[learner.collector]
+warmup = 64
+
+[learner.optim]
+lr = 2e-4
+skip_grad_norm = 0.01
+
+[learner.schedule]
+warmup_steps = 100
+
+[wm]
+mode = "aux"
+arch = "it"
+optimizer = "muon"
+hidden = [1024, 1024, 1024]
+lr = 4e-4
+lr_const = true
+batches = 5
+batch = 2048
+window = 8
+start = 0
+use_after = 0
+mirror = 0.5
+every = 2
+precision = "bf16x"
+unroll = true
+
+[wm.pre_exam]
+every = 500
+steps = 300
+rot = 8
+near = 0.3
+s = 0.2
+batch = 4096
+
+[sampler]
+draw = "bins"
+hard_floor_q = 0.001
+probe_reprobe = 0.5
+start_exam_share = 0.9
+
+[sampler.exams]
+frac = [0.5, 0.9, 2000, 2500]
+mix = [0.6, 0.2]
+every = 250
+frontier_share = 1.0
+frontier_win = 50
+
+[sampler.stream]
+envs = 8192
+share = 0.25
+start = 3000
+steps = 2
+burn = 300
+
+[run]
+seed = 0
+updates = 400000
+hours = 0.5833
+ckpt_every = 250
+
+[eval]
+protocol = "bones_seed_full_raw"
+final_window = [2500, 4500]

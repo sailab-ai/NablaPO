@@ -8,7 +8,7 @@ abstract: >-
   regression, and task families built on one task interface.
 authors:
   - name: "The NablaPO Authors"
-version: 0.1.0
+version: 0.1.1
 license: Apache-2.0
 repository-code: "https://github.com/sailab-ai/NablaPO"
 keywords:

@@ -5,6 +5,8 @@
   both:     windows from replay states through the world model alone (no resets, terminations replaced by the task's
             smooth survival), a direct actor step on the window objective, the critic on TD(lambda) targets with the
             soft termination 1 - survival.
+  aux:      the model is fit (every wm.every updates) but the windows run on the simulator with exact derivatives; it
+            plays the pre-exams and the deployment stream (core.wm_play).
 
 The task supplies (all on whole batches): the model state (TaskEnv.wm_layout, wm_vec), the successor of a state from a
 model state and the action (wm_next), a stepped state with its model state replaced (wm_replace), the model's action
@@ -36,7 +38,7 @@ class WorldModel:
         self.env = env
         self.L = models.Layout(mjm, naux, dt)
         self.ctx_dim = int(getattr(env, "wm_ctx_dim", 0))
-        self.model = models.WM(self.L, cfg.arch, env.action_dim, self.ctx_dim)
+        self.model = models.WM(self.L, cfg.arch, env.action_dim, self.ctx_dim, cfg.precision, cfg.unroll)
         self.cfg, self.nc = cfg, nc
         lr = cfg.lr if cfg.lr_const else lr_schedule(sched_cfg, cfg.lr, cfg.batches)
         if cfg.optimizer == "muon":

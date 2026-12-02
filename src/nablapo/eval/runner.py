@@ -9,7 +9,7 @@ from pathlib import Path
 
 PROTOCOL_KEYS = {"name", "help", "family", "physics", "solver_iterations", "precision", "starts", "seed",
                  "ref_vel_point", "envs", "scenario", "cases", "reps", "steps", "settle", "dr",
-                 "reset_noise"}
+                 "reset_noise", "dataset", "library", "batch", "chunk", "subset", "per_clip"}
 
 
 def load_protocol(name_or_path, configs_root=None):
@@ -78,6 +78,7 @@ class RunEvaluator:
         lib = self.task.library()
         probe_env = self.task.make_env(lib, eval_mode=True)
         self.spec = actor_spec_for(probe_env, self.cfg)
+        del probe_env  # its device tables (a compact library's are large) before the evaluator's
         self.ev = self.task.evaluator(self.protocol, {"actor_spec": self.spec, "lib": lib})
 
     def evaluate(self, ckpt_path):
@@ -107,9 +108,18 @@ def evaluate_run(run, protocol, updates=None, out=None, log=print):
         return res
     ev = RunEvaluator(run, protocol)
     res["protocol"] = ev.protocol
-    res["clips"] = ev.ev.names
+    sidecar = ev.protocol.get("per_clip", "json") == "sidecar"
+    if sidecar:  # per-clip results (and the clip names) only in <out>_<update>.npz beside the JSON
+        res["clips"] = len(ev.ev.names)
+    else:
+        res["clips"] = ev.ev.names
     for u in todo:
         rec = ev.evaluate(cks[u])
+        if sidecar:
+            import numpy as np
+            side = out.with_name(f"{out.stem}_{u}.npz")
+            np.savez_compressed(side, **ev.ev.last_per_clip)
+            rec["per_clip_file"] = side.name
         res["results"][str(u)] = rec
         out.write_text(json.dumps(res))
         log(json.dumps({"update": u, **{k: rec[k] for k in ("full_norm_return", "failed_clips", "return",

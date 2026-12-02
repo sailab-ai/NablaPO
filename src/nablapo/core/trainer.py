@@ -130,7 +130,10 @@ class Trainer:
 
         S, OP = L.schedule, L.optim
         opt_a = actor_optimizer(OP, policy_schedule(S, OP.lr, 1))
-        opt_r = actor_optimizer(OP, policy_schedule(S, T.lr, T.steps), eps=T.eps)
+        sched_r = policy_schedule(S, T.lr, T.steps)
+        if T.steps_early:  # phased regression: the schedule on the update clock (step count -> update map)
+            sched_r = targets_mod.phased_schedule(sched_r, T.steps_early, T.steps)
+        opt_r = actor_optimizer(OP, sched_r, eps=T.eps)
         opt_c = adam(lr_schedule(S, OP.lr if C.lr < 0 else C.lr, C.epochs * C.minibatches, critic_floor(S)), C.b1, C.b2,
                      OP.global_clip if C.grad_clip < 0 else C.grad_clip, 0.0)
         if OP.mup_scale:
@@ -146,6 +149,26 @@ class Trainer:
         g_max = env.max_reward * (1 - L.gamma ** W.max_episode_steps) / (1 - L.gamma)
         tables = env.tables()
         declared = frozenset(tables)  # the task's tables: the only entries Task.on_update may replace
+        # ---- sampler.draw = bins, sampler.exams (begin)
+        SC = cfg.sampler
+        draw_bins = sampler is not None and SC.draw == "bins"
+        use_exams = len(SC.exams.frac) > 0
+        start_exam = use_exams and SC.start_exam_share >= 0
+        assert not use_exams or (use_collector and draw_bins and len(SC.exams.frac) == 4), \
+            "sampler.exams: (F0, F1, START, RAMP), with the data collector and sampler.draw = bins"
+        samp_aux = None
+        if draw_bins:  # the bin-level masses (focus, frontier) and the valid frames of the bins draw
+            samp_aux = sampler.init_aux(focus=SC.probe_share > 0, front=use_exams and SC.exams.frontier_share > 0)
+            tables = {**tables, "sampler/valid": jnp.asarray(np.asarray(built.space.valid, bool))}
+        if start_exam:
+            tables = {**tables, "sampler/ex_k": jnp.int32(0)}
+        start_kw = dict(exam_share=SC.start_exam_share, nc=nc) if start_exam else {}
+
+        def draw_frames(k, probs, tables, size):
+            if draw_bins:
+                return reset_mod.sample_bin_frames(k, probs, tables["sampler/valid"], built.space.bin_size, size)
+            return jax.random.choice(k, built.space.n, (size,), p=probs)
+        # ---- sampler.draw = bins, sampler.exams (end)
 
         def task_update(k, tables, outs, task_log):
             return task_update_step(task, declared, k, tables, outs, task_log)
@@ -185,13 +208,15 @@ class Trainer:
                 m = jax.tree_util.tree_leaves(probs)[0].shape[0]
                 idx = (jnp.arange(size) + jax.random.randint(k1, (), 0, m)) % m
                 return jax.tree_util.tree_map(lambda x: x[idx], probs)
-            idx = jax.random.choice(k1, built.space.n, (size,), p=probs)
-            return jax.vmap(env.bind(tables).reset)(jax.random.split(k2, size), idx)
+            idx = draw_frames(k1, probs, tables, size)
+            return batched(env, tables)["reset"](jax.random.split(k2, size), idx)
 
         key, kr = jax.random.split(key)
         if env_kind:
             j_pool = jax.jit(lambda k, t: env.bind(t).batch_reset(k, n))
             probs0 = j_pool(jax.random.fold_in(kr, 5), tables)
+        elif draw_bins:
+            probs0 = jax.jit(sampler.bin_probs)(samp, samp_aux)
         else:
             probs0 = jax.jit(sampler.probs)(samp)
 
@@ -215,7 +240,7 @@ class Trainer:
         if WMODE != "off":
             from .wm import WorldModel, make_imagined_window
             assert use_collector, "WM mode: needs the data collector (learner.collector.replay_steps > 0)"
-            assert WMODE == "backward" or not T.enabled, "wm.mode both: a direct actor step (learner.targets off)"
+            assert WMODE in ("backward", "aux") or not T.enabled, "wm.mode both: a direct actor step (learner.targets off)"
             wmodel = WorldModel(env, cfg.wm, S, nc)
             wp, w_st, wbuf = wmodel.init(jax.random.fold_in(kr, 9), K.replay_steps)
             if ck is not None and "wm_net" in checkpoint.names(ck):
@@ -227,31 +252,70 @@ class Trainer:
                 f"of {cfg.wm.window} steps per update, mode {WMODE}")
         else:
             wp = None
+        # ---- BONES learner / WM-aux options (learner.window.fail_penalty, critic.epochs_late, wm.pre_exam,
+        # sampler.stream): live scalars and stream rows in the tables (switched without recompiling)
+        if W.fail_penalty:
+            tables = {**tables, "learner/fail_pen": jnp.float32(0.0)}
+        assert not T.steps_early or WMODE in ("off", "aux"), "learner.targets.steps_early: wm.mode off or aux"
+        assert not T.steps_early or T.enabled, "learner.targets.steps_early: with learner.targets.enabled"
+        pre_exams = stream = None
+        if cfg.wm.pre_exam.every > 0 or cfg.sampler.stream.envs > 0:
+            from . import wm_play
+            assert wmodel is not None, "wm.pre_exam / sampler.stream: a world model (wm.mode != off)"
+        if cfg.wm.pre_exam.every > 0:
+            pre_exams = wm_play.PreExams(cfg.wm.pre_exam, built.space, env, wmodel, act_apply,
+                                         getattr(self, "exam_hook", None))
+            log(f"pre-exams: every {cfg.wm.pre_exam.every} updates, {cfg.wm.pre_exam.steps} steps, "
+                f"{len(pre_exams.starts)} clips")
+        if cfg.sampler.stream.envs > 0:
+            assert use_replay, "sampler.stream: window starts from the replay"
+            stream = wm_play.Stream(cfg.sampler.stream, built.space, env, wmodel, act_apply, W.horizon, n)
+            tables = {**tables, **stream.tables0(jax.random.fold_in(kr, 77), tables)}
+            log(f"deployment stream: {cfg.sampler.stream.envs} worlds from update {cfg.sampler.stream.start}, "
+                f"{stream.k} of {n} window starts")
+        # ----
         window = make_window(env, W, L.gamma, (act_apply, act_encode, act_decode), crit_apply,
                              g_max=float(g_max) if C.value_bound else None,
                              record_pre=C.state == "pre" or C.norm_source == "pre", record_obs=T.enabled,
                              remat_policy=remat_policy, skip=skip, eps=C.norm_eps, wmodel=wmodel,
-                             record_aux=bool(aux_models), record_sym=T.enabled and T.mirror_loss > 0)
+                             record_aux=bool(aux_models), record_sym=T.enabled and T.mirror_loss > 0,
+                             record_shift=T.enabled and T.clip_to_range)
         fit_critic = critic_mod.make_fit(C, L.gamma, crit_apply, opt_c)
         tgt_update = targets_mod.make_update(T, W.horizon, n, W.cot_clip, S.decay_steps, env.action_scale, act_apply,
                                              opt_r, S.decay_start,
                                              env.mirror() if T.mirror_loss > 0 else None,
-                                             env.row_groups if W.group_stats else 1)
+                                             env.row_groups if W.group_stats else 1, sched_r,
+                                             env.action_limits if T.clip_to_range else None)
 
-        def reset_states(k, probs):
+        def reset_states(k, probs, tables):  # tables as an argument: never a compile-time constant (13+ GB libraries)
             st = sample_resets(k, probs, tables, n)
             ages = jax.random.randint(jax.random.fold_in(k, 1), (n,), 0, W.max_episode_steps)
             return env.with_age(st, ages) if hasattr(env, "with_age") else st._replace(ep=ages.astype(st.ep.dtype))
 
-        state = jax.jit(reset_states)(kr, probs0)
+        state = jax.jit(reset_states)(kr, probs0, tables)
         if L.actor.input_ema > 0 and spec.family == "enc_dec" and not self.resume:  # statistics of the first batch
             assert not W.hoist_encoder, "learner.actor.input_ema: not with learner.window.hoist_encoder"
-            h0, g0 = jax.jit(lambda s, k: batched(env, tables)["policy_obs"](s, jax.random.split(k, n)))(
-                state, jax.random.fold_in(kr, 4))
+            h0, g0 = jax.jit(lambda s, k, t: batched(env, t)["policy_obs"](s, jax.random.split(k, n)))(
+                state, jax.random.fold_in(kr, 4), tables)
             x0 = jnp.concatenate([h0, g0], -1)
             actor = {**actor, "obs_norm": (x0.mean(0), jnp.maximum(x0.var(0), 1e-6))}
+        exams, ex = None, None
+        if use_exams:  # sampler.exams: host scheduler and the exam columns of the collector
+            from ..samplers.exams import ExamScheduler
+            exams = ExamScheduler(built.space, SC, nc, cfg.run.seed)
+            ex = exams.init_device()
+            ex_cols = collector.ExamColumns(built.space.clip_starts, nc, W.max_episode_steps, W.horizon,
+                                            env.hazard_thresholds, draw_frames)
+            j_hard = jax.jit(sampler.hard_weights)
+            if pre_exams is not None:  # wm.pre_exam: results fuse with the exam margins (the scheduler's hook)
+                pre_exams.hook = exams.pre_exam_hook(lambda: ex, cfg.wm.pre_exam.s)
+            log(f"exams {tuple(SC.exams.frac)}: {exams.n_clips} clips, {nc} collector columns, mix "
+                f"{tuple(SC.exams.mix)}, refresh every {SC.exams.every} updates, queue {SC.exams.queue}, frontier "
+                f"share {SC.exams.frontier_share} (window {SC.exams.frontier_win} frames), exam episode counter "
+                f"clamp {ex_cols.cap}")
         if use_collector:
-            collect = collector.make_collect(env, K, W.max_episode_steps, act_apply, sample_resets, skip, wmodel)
+            collect = collector.make_collect(env, K, W.max_episode_steps, act_apply, sample_resets, skip, wmodel,
+                                             ex_cols if use_exams else None)
 
             @jax.jit
             def init_collector(k, probs, tables):
@@ -279,12 +343,14 @@ class Trainer:
             buf = {"count": jnp.int32(0)}
         del ck
 
-        def actor_step(actor, st_a, critic, cnorm, state, pool, ptr, probs, key, tables, buf, wp_=None):
+        def actor_step(actor, st_a, critic, cnorm, state, pool, ptr, probs, key, tables, buf, wp_=None, reg_steps=None):
             k1, k2 = jax.random.split(key)
             k3 = jax.random.fold_in(key, 1)
+            actor_in, st_a_in, opt_in = actor, st_a, buf.get("opt")
             reset_state = jax.lax.stop_gradient(sample_resets(k1, probs, tables, n))
             if use_replay:
-                start = collector.draw_starts(env, pool, ptr, n, k3, tables)
+                start = collector.draw_starts(env, pool, ptr, n, k3, tables, **start_kw,
+                                              merge=stream.merge if stream is not None else None)
             else:
                 start = state
             stats = {}
@@ -305,7 +371,7 @@ class Trainer:
             hist, goal = f["policy_obs"](state, jax.random.split(k1, n))
             a_old = act_apply(actor, hist, goal)
             if T.enabled:
-                actor, buf, gnorm, at_stats = tgt_update(actor, buf, gd, outs, jax.random.fold_in(key, 2))
+                actor, buf, gnorm, at_stats = tgt_update(actor, buf, gd, outs, jax.random.fold_in(key, 2), reg_steps)
                 clip_stats = jnp.concatenate([clip_stats, at_stats])
             else:
                 gnorm = optax.global_norm(g)
@@ -324,10 +390,20 @@ class Trainer:
                 m0, v0 = actor["obs_norm"]
                 actor = {**actor, "obs_norm": ((1 - r_) * m0 + r_ * mean,
                                                (1 - r_) * v0 + r_ * jnp.maximum(sq - mean ** 2, 1e-6))}
+            if OP.skip_grad_norm > 0:  # skip and count: this update's actor (regression) step is not applied
+                fl = [x for x in jax.tree_util.tree_leaves((actor, st_a, buf.get("opt")))
+                      if jnp.issubdtype(x.dtype, jnp.floating)]
+                ok = (jnp.all(jnp.array([jnp.all(jnp.isfinite(x)) for x in fl])) & jnp.isfinite(gnorm)
+                      & (gnorm < OP.skip_grad_norm))
+                sel = lambda a, b: jax.tree_util.tree_map(lambda x, y: jnp.where(ok, x, y), a, b)  # noqa: E731
+                actor, st_a = sel(actor, actor_in), sel(st_a, st_a_in)
+                if opt_in is not None:
+                    buf = {**buf, "opt": sel(buf["opt"], opt_in)}
+                stats["skip_actor"] = 1.0 - ok.astype(jnp.float32)
             stats["dq_rms"] = jnp.sqrt(jnp.mean(da ** 2))
             stats["dq_env_q"] = jnp.quantile(jnp.sqrt(jnp.mean(da ** 2, -1)), jnp.array([0.5, 0.95, 1.0]))
             stats["clip_stats"] = clip_stats
-            for k in ("hist", "goal", "a_pi", "symw", "group"):
+            for k in ("hist", "goal", "a_pi", "symw", "group", "a_shift"):
                 outs.pop(k, None)
             return actor, st_a, state, outs, loss, gnorm, buf, stats
 
@@ -337,7 +413,7 @@ class Trainer:
             def actor_step_img(actor, st_a, critic, cnorm, pool, ptr, key, tables, wp_):
                 """both: a direct actor step on the imagined window from replay starts."""
                 k1, k2 = jax.random.split(key)
-                s0 = collector.draw_starts(env, pool, ptr, n, k1, tables)
+                s0 = collector.draw_starts(env, pool, ptr, n, k1, tables, **start_kw)
                 (loss, (outs, survH)), (g, g_probe) = jax.value_and_grad(img_objective, argnums=(0, 7), has_aux=True)(
                     actor, critic, cnorm, s0, k2, wp_, tables, jnp.zeros(2))
                 gnorm = optax.global_norm(g)
@@ -354,8 +430,8 @@ class Trainer:
                          "surv_end": jnp.mean(survH), "skip_actor": 1.0 - ok.astype(jnp.float32)}
                 return actor, st_a, outs, loss, gnorm, stats
 
-        def critic_step(critic, st_c, cnorm, outs, key):
-            return fit_critic(critic, st_c, cnorm, outs, key)
+        def critic_step(critic, st_c, cnorm, outs, key, ep_live=None):
+            return fit_critic(critic, st_c, cnorm, outs, key, ep_live)
 
         def stats_step(cnorm, samp, outs, tgt):
             xs = outs["cobs_pre" if C.norm_source == "pre" else "cobs"]
@@ -368,10 +444,13 @@ class Trainer:
         j_critic = jax.jit(critic_step)
         j_stats = jax.jit(stats_step)
         j_probs = jax.jit(sampler.probs) if sampler is not None else None
+        if draw_bins:  # the current bin-level masses (samp_aux) at every call
+            j_bprobs = jax.jit(sampler.bin_probs)
+            j_probs = lambda st: j_bprobs(st, samp_aux)  # noqa: E731
         j_ema = jax.jit(ema_update)
         probs = j_probs(samp) if sampler is not None else probs0
         t0 = time.time()
-        j_actor_exact = None
+        j_actor_exact = j_actor_early = None
         if WMODE == "both":
             j_img = jax.jit(actor_step_img).lower(actor, st_a, critic, cnorm, pool, ptr, key, tables, wp).compile()
         else:
@@ -381,32 +460,51 @@ class Trainer:
                 j_actor = jax.jit(actor_step, donate_argnums=(10,)).lower(
                     actor, st_a, critic, cnorm, state, pool, ptr, probs, key, tables, buf, wp).compile()
             else:
+                if T.steps_early:  # phased regression: a second program with the early step count
+                    j_actor_early = jax.jit(lambda *a: actor_step(*a, reg_steps=T.steps_early[0]),
+                                            donate_argnums=(10,)).lower(
+                        actor, st_a, critic, cnorm, state, pool, ptr, probs, key, tables, buf).compile()
                 j_actor = j_actor.lower(actor, st_a, critic, cnorm, state, pool, ptr, probs, key, tables, buf).compile()
         if use_collector:
             if wmodel is not None:
                 j_collect = jax.jit(collect, donate_argnums=(2, 3)).lower(actor, cstate, pool, ptr, probs, key, tables,
-                                                                         wp, wbuf, jnp.int32(0)).compile()
+                                                                         wp, wbuf, jnp.int32(0),
+                                                                         *((ex,) if ex is not None else ())).compile()
+            elif ex is not None:
+                j_collect = jax.jit(collect, donate_argnums=(2, 3)).lower(actor, cstate, pool, ptr, probs, key,
+                                                                         tables, None, None, None, ex).compile()
             else:
                 j_collect = jax.jit(collect, donate_argnums=(2, 3)).lower(actor, cstate, pool, ptr, probs, key,
                                                                          tables).compile()
         log(f"compiled the update in {time.time() - t0:.0f} s")
+        from .memlog import snapshot as _mem
+
+        def memlog(tag):
+            if cfg.run.mem_log:
+                rec = json.dumps(_mem(tag))
+                log(rec)
+                with open(out / "log.jsonl", "a") as f_mem:
+                    f_mem.write(rec + "\n")
+        memlog("compiled")
 
         evs = []  # [(protocol name, evaluator, result file, results)]
         E = cfg.eval
-        if E.protocol and E.every > 0:
+        if E.protocol and (E.every > 0 or E.final_window):
             from ..eval.runner import load_protocol
             for name in (E.protocol, *E.extra_protocols):
                 proto = load_protocol(name)
-                ev = task.evaluator(proto, {"actor_spec": spec})
+                ev = task.evaluator(proto, {"actor_spec": spec, "env": env})
                 f_ = out / f"eval_{proto['name']}.json"
                 res_ = json.loads(f_.read_text()) if f_.exists() else {"run": out.name, "results": {}}
-                res_["protocol"], res_["clips"] = proto, ev.names
+                res_["protocol"] = proto
+                res_["clips"] = len(ev.names) if proto.get("per_clip") == "sidecar" else ev.names
                 evs.append((proto["name"], ev, f_, res_))
+                memlog(f"evaluator {proto['name']}")
             log(f"evaluation inside training: {[e[0] for e in evs]} every {E.every} updates "
                 f"(every {E.dense_every} before {E.dense_until})")
 
         def eval_due(it):
-            if not evs or it == 0:
+            if not evs or it == 0 or E.every == 0:
                 return False
             return it % E.every == 0 or (it < E.dense_until and it % E.dense_every == 0)
 
@@ -467,13 +565,39 @@ class Trainer:
                 if old != path:
                     old.unlink()
 
+        def col_step(kc):
+            """One collector step into the replay (and the world model's replay, the exam state); its termination
+            rate."""
+            nonlocal cstate, pool, ptr, wp, wbuf, w_ptr, w_filled, ex
+            exa = (ex,) if ex is not None else ()
+            if wmodel is not None:
+                res = j_collect(actor, cstate, pool, ptr, probs, kc, tables, wp, wbuf, jnp.int32(w_ptr), *exa)
+                cstate, pool, ptr, ct, wp, wbuf = res[:6]
+                w_ptr = (w_ptr + 1) % K.replay_steps
+                w_filled = min(w_filled + 1, K.replay_steps)
+            else:
+                res = j_collect(actor, cstate, pool, ptr, probs, kc, tables, *((None, None, None) + exa if exa else ()))
+                cstate, pool, ptr, ct = res[:4]
+            if ex is not None:
+                ex = res[-1]
+            return ct
+
+        w_ptr, w_filled = 0, 0
+        warm = K.warmup if (use_collector and not self.resume) else 0
+        if warm:  # learner.collector.warmup: collector steps before the first update
+            t_w = time.time()
+            for j in range(warm):
+                col_step(jax.random.fold_in(key, 500 + j))
+            log(f"collector warmup: {warm} steps in {time.time() - t_w:.1f} s")
+        hist_exam, ex_k_now = [], 0
         logf = open(out / "log.jsonl", "a")
         t_start, env_steps = time.time() - wall0, env_steps0
         col_acc, col_terms, hist_rows = 0.0, [], []
         hist_probe, probes_focus = [], None
-        w_ptr, w_filled = 0, 0
         budget_s = 3600 * cfg.run.hours if cfg.run.hours > 0 else None
         it = start_it
+        live = {"fail": False, "crit_ep": C.epochs, "reg_late": False}  # switched options
+        events, events_seen, n_ev, hist_pre, skips = [], set(), 0, [], jnp.zeros(2)
         for it in range(start_it, cfg.run.updates + 1):
             out_of_time = budget_s is not None and time.time() - t_start >= budget_s
             last = it == cfg.run.updates or out_of_time
@@ -481,29 +605,55 @@ class Trainer:
                 save_light(it, time.time() - t_start, env_steps)
             if (it % cfg.run.full_ckpt_every == 0 and it > start_it) or last:
                 save_full(it, time.time() - t_start, env_steps)
-            if eval_due(it) or (last and evs):
+            if eval_due(it) or (last and evs and E.every > 0):
                 t_start += run_eval(it, time.time() - t_start)  # evaluation time is not training time
             if last:
                 break
             key, k1, k2 = jax.random.split(key, 3)
             t1 = time.time()
+            if exams is not None:  # sampler.exams: exam column count; queue and frontier refresh
+                ex, front, ex_rec = exams.step(it, ex, lambda: j_hard(samp, samp_aux))
+                if front is not None:
+                    samp_aux = {**samp_aux, "front": jnp.asarray(front),
+                                "front_share": jnp.float32(SC.exams.frontier_share)}
+                if ex_rec is not None:
+                    hist_exam.append({"update": it, **ex_rec})
+                    log(json.dumps({"update": it, **ex_rec}))
+                if start_exam and exams.k != ex_k_now:
+                    ex_k_now = exams.k
+                    tables = {**tables, "sampler/ex_k": jnp.int32(ex_k_now)}
+            if W.fail_penalty and it >= W.fail_penalty[1] and not live["fail"]:
+                live["fail"] = True
+                tables = {**tables, "learner/fail_pen": jnp.float32(W.fail_penalty[0])}
+                events.append(f"fail_penalty {W.fail_penalty[0]}")
+            if C.epochs_late and it >= C.epochs_late[1] and live["crit_ep"] != C.epochs_late[0]:
+                live["crit_ep"] = int(C.epochs_late[0])
+                events.append(f"critic_epochs {live['crit_ep']}")
+            if j_actor_early is not None and it + 1 >= T.steps_early[1] and not live["reg_late"]:
+                live["reg_late"] = True
+                events.append(f"regression_steps {T.steps}")
+            a_eval = actor_ema if actor_ema is not None else actor
+            if stream is not None and it >= cfg.sampler.stream.start:
+                tables = stream.step(it, a_eval, wp, jax.random.fold_in(kr, 78), tables, log)
+                if "stream on" not in events_seen:
+                    events_seen.add("stream on")
+                    events.append("stream on")
+                    memlog(f"stream on {it}")
+            if pre_exams is not None and pre_exams.due(it):
+                hist_pre.append(pre_exams.run(it, a_eval, wp, jax.random.fold_in(kr, 79), tables))
+                memlog(f"pre_exam {it}")
+            for ev_ in events[n_ev:]:
+                log(f"update {it}: {ev_}")
+            n_ev = len(events)
             if use_collector:
                 col_acc += 1.0 / K.utd
-                n_col = int(col_acc) + (max(cfg.wm.collect_warmup, cfg.wm.window + 1) if (wmodel is not None
-                                                                                         and it == start_it) else 0)
+                n_col = int(col_acc) + (max(cfg.wm.collect_warmup if not warm else 0, cfg.wm.window + 1 - warm, 0)
+                                        if (wmodel is not None and it == start_it) else 0)
                 for j in range(n_col):
-                    kc = jax.random.fold_in(k1, 100 + j)
-                    if wmodel is not None:
-                        cstate, pool, ptr, ct, wp, wbuf = j_collect(actor, cstate, pool, ptr, probs, kc, tables, wp,
-                                                                    wbuf, jnp.int32(w_ptr))
-                        w_ptr = (w_ptr + 1) % K.replay_steps
-                        w_filled = min(w_filled + 1, K.replay_steps)
-                    else:
-                        cstate, pool, ptr, ct = j_collect(actor, cstate, pool, ptr, probs, kc, tables)
-                    col_terms.append(ct)
+                    col_terms.append(col_step(jax.random.fold_in(k1, 100 + j)))
                 col_acc -= int(col_acc)
             wm_rec = {}
-            if wmodel is not None and it >= cfg.wm.start:
+            if wmodel is not None and it >= cfg.wm.start and it % cfg.wm.every == 0:
                 wp, w_st, wl, wnse = j_wfit(wp, w_st, wbuf, jnp.int32(w_ptr), jnp.int32(w_filled),
                                             jax.random.fold_in(k2, 23))
                 wm_rec = {"wm_loss": wl, "wm_err": wnse}
@@ -518,6 +668,8 @@ class Trainer:
                                                                            ptr, probs, k1, tables, buf, wp)
             else:
                 ja = j_actor_exact if j_actor_exact is not None else j_actor
+                if j_actor_early is not None and not live["reg_late"]:
+                    ja = j_actor_early
                 actor, st_a, state, outs, loss, gnorm, buf, stats = ja(actor, st_a, critic, cnorm, state, pool, ptr,
                                                                       probs, k1, tables, buf)
             if OP.halt_grad_norm > 0 and not T.enabled:
@@ -533,7 +685,11 @@ class Trainer:
             for i, nm in enumerate(aux_st):  # the auxiliary models' updates on this update's window records
                 aux_st[nm] = j_aux[nm](aux_st[nm], outs, jax.random.fold_in(k2, 41 + i))
                 tables = {**tables, f"aux/{nm}": aux_st[nm]}
-            critic, st_c, closs, tgt, cfit = j_critic(critic, st_c, cnorm, outs, k2)
+            critic, st_c, closs, tgt, cfit = j_critic(critic, st_c, cnorm, outs, k2,
+                                                      *((jnp.int32(live["crit_ep"]),) if C.epochs_late else ()))
+            if OP.skip_grad_norm > 0 or C.skip_loss > 0:  # skip counters on the device (no sync)
+                skips = skips + jnp.stack([stats.get("skip_actor", jnp.float32(0.0)),
+                                           cfit[-1] if C.skip_loss > 0 else jnp.float32(0.0)])
             cnorm, samp = j_stats(cnorm, samp, outs, tgt)
             if sampler is not None:
                 probs = j_probs(samp)
@@ -547,9 +703,14 @@ class Trainer:
             if probes is not None:
                 if probes.due(it):
                     pol = actor_ema if actor_ema is not None else actor
-                    prec = probes.sweep(lambda f0: jax.device_get(probe_run(pol, jnp.asarray(f0), tables)))
+                    prec = probes.sweep(lambda f0: jax.device_get(probe_run(pol, jnp.asarray(f0), tables)), SC.draw)
+                    memlog(f"probes {it}")
                     hist_probe.append({"update": it, **prec})
-                if probes.focus is not None:
+                    if draw_bins:  # the focus enters the bin masses at the next probs
+                        fb, sh = probes.bin_focus
+                        samp_aux = {**samp_aux, **({"focus": jnp.asarray(fb)} if fb is not None else {}),
+                                    "fshare": jnp.float32(sh)}
+                if probes.focus is not None and not draw_bins:
                     sh = cfg.sampler.probe_share
                     probes_focus = probes_focus if probes_focus is not None and probes_focus[0] is probes.focus \
                         else (probes.focus, jnp.asarray(probes.focus))
@@ -571,12 +732,23 @@ class Trainer:
                 if wm_rec:
                     r["wm_loss"] = float(wm_rec["wm_loss"])
                     r["wm_err"] = [round(float(x), 5) for x in wm_rec["wm_err"]]
+                if events:
+                    r["events"], events, n_ev = events, [], 0
+                if hist_pre:
+                    r["pre_exam"], hist_pre = hist_pre, []
+                if stream is not None and stream.on:
+                    r["stream"] = stream.take_counts()
+                if OP.skip_grad_norm > 0 or C.skip_loss > 0:
+                    r["guard_skips"] = [int(x) for x in jax.device_get(skips)]
                 if task_log:
                     r["task"] = task_log
                     task_log = {}
                 if hist_probe:
                     r["probes"] = hist_probe
                     hist_probe = []
+                if hist_exam:
+                    r["exams"] = hist_exam
+                    hist_exam = []
                 if use_collector:
                     r["collector_term_rate"] = float(np.mean([float(c) for c in col_terms])) if col_terms else None
                     r["replay_fill"] = int(ptr[1])
@@ -595,5 +767,38 @@ class Trainer:
                     (out / "DIVERGED").write_text(str(it))
                     return it
                 hist_rows, col_terms = [], []
+        if evs and E.final_window:  # the checkpoint window, after training, in this job
+            memlog("training done")
+            # the training buffers are not needed any more: free them for the evaluation's programs
+            pool = cstate = buf = state = wbuf = ex = None  # noqa: F841
+            import gc
+            gc.collect()
+            memlog("training buffers freed")
+            from ..nets import actor as actor_net
+            lo, hi = E.final_window
+            template = actor_net.init(jax.random.PRNGKey(0), spec)
+            for p in sorted((out / "ckpt").glob("actor_*.npz")):
+                arrays, meta = checkpoint.read(p)
+                u = int(meta["update"])
+                if not lo <= u <= hi:
+                    continue
+                a = checkpoint.restore(arrays, "actor", template)
+                for name, ev, f_, res_ in evs:
+                    if str(u) in res_["results"]:
+                        continue
+                    t1 = time.time()
+                    rec = ev.evaluate(a)
+                    if getattr(ev, "last_per_clip", None) is not None:
+                        side = f_.with_name(f"{f_.stem}_{u}.npz")
+                        np.savez_compressed(side, **ev.last_per_clip)
+                        rec["per_clip_file"] = side.name
+                    rec.update(update=u, wall_s=meta["wall_s"], actor=meta.get("actor"),
+                               seconds=round(time.time() - t1, 1))
+                    res_["results"][str(u)] = rec
+                    f_.write_text(json.dumps(res_))
+                    memlog(f"eval {name} {u}")
+                    log(json.dumps({"eval": u, "protocol": name, **{k: rec[k] for k in ("full_norm_return",
+                                                                                       "failed_clips", "seconds")
+                                                                    if k in rec}}))
         (out / "DONE").write_text(str(it))
         return it

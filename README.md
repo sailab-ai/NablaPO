@@ -64,7 +64,7 @@ SuperMimic: official code.</sub>
 over seeds; bands: the middle half. Minutes on one RTX PRO 6000 (∇PO trained on a B300, converted at the measured time per
 update). BlinkMimic 2: its code and released configuration, 3 seeds; reported: from its README. SuperMimic: read from its
 paper's figures. Multipliers: <a href="https://sailab.ai/nablapo/#bones">project page</a>. BONES-SEED data scripts and
-training configuration: coming in 0.1.1.</sub>
+training configuration: <code>configs/bones_seed_tracking.toml</code>.</sub>
 
 ## 🎛️ Not just humanoids: 16 control benchmarks
 

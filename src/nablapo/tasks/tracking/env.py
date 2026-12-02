@@ -109,6 +109,7 @@ class TrackingEnv:
     TABLES = ("ref_qpos", "ref_qvel", "ref_body_pos", "ref_body_quat", "ref_body_lin", "ref_body_ang", "ref_last",
               "goal_feat")
     wm_state = "qpos_qvel"
+    bodies = BODIES  # the tracked bodies (an env can stand in for a library of them: CompactTrackingEnv share)
 
     def __init__(self, lib, cfg, scene):
         """lib: MotionLibrary with bodies == BODIES; cfg: TrackingConfig; scene: the Menagerie G1 scene_mjx.xml."""
@@ -241,10 +242,14 @@ class TrackingEnv:
     def _anchor_rel(self, dx, frame):
         """Reference anchor pose in the robot anchor frame: position (3) + first two rotation columns (6)."""
         ra_p, ra_q = dx.xpos[self.torso_id], dx.xquat[self.torso_id]
-        ma_p, ma_q = self.ref_body_pos[frame, self.anchor_k], self.ref_body_quat[frame, self.anchor_k]
+        ma_p, ma_q = self.ref_anchor(frame)
         pos = mjm.rotate(ma_p - ra_p, mjm.quat_inv(ra_q))
         rot = mjm.quat_to_mat(mjm.quat_mul(mjm.quat_inv(ra_q), ma_q))
         return jnp.concatenate([pos, rot[:, 0], rot[:, 1]])
+
+    def ref_anchor(self, frame):
+        """The reference anchor's world pose (position, quaternion) at frame."""
+        return self.ref_body_pos[frame, self.anchor_k], self.ref_body_quat[frame, self.anchor_k]
 
     def goal_ref(self, frame):
         """The static part of the goal (the next FUTURE frames' features): a function of the frame index alone."""
@@ -313,6 +318,18 @@ class TrackingEnv:
             return self.ref_qpos[jnp.minimum(frame + 1, self.ref_last[frame]), 7:]
         return self.q0
 
+    @property
+    def action_limits(self):
+        """(lo, hi) of the setpoint range in action units around q0: (ctrl range - q0) / scale."""
+        return (self.ctrl_lo - self.q0) / self.action_scale, (self.ctrl_hi - self.q0) / self.action_scale
+
+    def action_shift(self, frame):
+        """With residual actions, (action_base(frame) - q0) / scale (any batch shape of frame): the setpoint range in
+        action units is action_limits minus it; None with absolute actions (no shift)."""
+        if not self.cfg.residual_action:
+            return None
+        return (self.action_base(frame) - self.q0) / self.action_scale
+
     def ctrl_of(self, action, frame):
         """Joint setpoints action_base + scale x action, clipped to the setpoint range."""
         return jnp.clip(self.action_base(frame) + self.action_scale * action, self.ctrl_lo, self.ctrl_hi)
@@ -380,12 +397,17 @@ class TrackingEnv:
         lin = dx.cvel[ids, 3:] - jnp.cross(dx.xpos[ids] - dx.subtree_com[self.root_com_id], ang)
         return lin, ang
 
-    def tracking_errors(self, dx, f):
-        """Squared errors of the six tracking terms; the reference re-anchored to the robot anchor in xy and yaw."""
+    def ref_rows(self, f):
+        """The tracked bodies' reference (pos, quat, lin, ang) at frame f, from the tables."""
+        return self.ref_body_pos[f], self.ref_body_quat[f], self.ref_body_lin[f], self.ref_body_ang[f]
+
+    def tracking_errors(self, dx, f, ref=None):
+        """Squared errors of the six tracking terms; the reference re-anchored to the robot anchor in xy and yaw.
+        ref: the tracked bodies' reference (pos, quat, lin, ang) at f, else the tables' (ref_rows)."""
         ids, k = self.body_ids, self.anchor_k
         pos, quat = dx.xpos[ids], dx.xquat[ids]
         lin, ang = self._body_vel(dx)
-        rp, rq = self.ref_body_pos[f], self.ref_body_quat[f]
+        rp, rq, ref_lin, ref_ang = self.ref_rows(f) if ref is None else ref
         ra_p, ra_q, ma_p, ma_q = pos[k], quat[k], rp[k], rq[k]
         d_pos = jnp.concatenate([ra_p[:2], ma_p[2:]])
         d_ori = yaw_quat(mjm.quat_mul(ra_q, mjm.quat_inv(ma_q)))
@@ -394,13 +416,13 @@ class TrackingEnv:
         return dict(root_pos=jnp.sum((ma_p - ra_p) ** 2), root_ori=quat_angle_sq(ma_q, ra_q),
                     body_pos=jnp.mean(jnp.sum((rel_p - pos) ** 2, -1)),
                     body_ori=jnp.mean(jax.vmap(quat_angle_sq)(rel_q, quat)),
-                    body_lin_vel=jnp.mean(jnp.sum((self.ref_body_lin[f] - lin) ** 2, -1)),
-                    body_ang_vel=jnp.mean(jnp.sum((self.ref_body_ang[f] - ang) ** 2, -1)))
+                    body_lin_vel=jnp.mean(jnp.sum((ref_lin - lin) ** 2, -1)),
+                    body_ang_vel=jnp.mean(jnp.sum((ref_ang - ang) ** 2, -1)))
 
-    def reward(self, prev, state, action):
-        """(total, terms) for reaching `state` from `prev` with `action`."""
+    def reward(self, prev, state, action, ref=None):
+        """(total, terms) for reaching `state` from `prev` with `action`; ref: see tracking_errors."""
         w = self.weights
-        err = self.tracking_errors(state.dx, state.index)
+        err = self.tracking_errors(state.dx, state.index, ref)
         terms = {n: DT * w[n] * jnp.exp(-e / STD[n] ** 2) for n, e in err.items()}
         q = state.dx.qpos[7:]
         terms["action_rate"] = DT * w["action_rate"] * jnp.sum(self.action_change(action, prev) ** 2)
@@ -524,3 +546,172 @@ class TrackingEnv:
             st = jax.nn.sigmoid((t - dg) / tt) / jax.nn.sigmoid(t / tt)
             return jnp.minimum(sz, 1.0) * jnp.minimum(st, 1.0)
         return jax.vmap(one)(state)
+
+
+# -------------------------------------------------------------------- compact reference library
+REF_NAME = "tracking_ref"  # checkpoint_name of ref_bodies' outputs (a remat policy saves them instead of rerunning them)
+
+
+def _rotate_inv(q, v):
+    """R(q)^T v elementwise (any leading shape), the jnp twin of _np_rotate_inv (no matmul, so the matmul precision
+    never applies)."""
+    w, x, y, z = q[..., 0], q[..., 1], q[..., 2], q[..., 3]
+    vx, vy, vz = v[..., 0], v[..., 1], v[..., 2]
+    return jnp.stack([
+        (1 - 2 * (y * y + z * z)) * vx + 2 * (x * y + w * z) * vy + 2 * (x * z - w * y) * vz,
+        2 * (x * y - w * z) * vx + (1 - 2 * (x * x + z * z)) * vy + 2 * (y * z + w * x) * vz,
+        2 * (x * z + w * y) * vx + 2 * (y * z - w * x) * vy + (1 - 2 * (x * x + y * y)) * vz,
+    ], -1)
+
+
+def goal_features_jnp(qpos, qvel, q0):
+    """goal_features of reference frames from their qpos / qvel (any leading shape), on the device; equal to the
+    host tables up to float32 rounding (~2e-6)."""
+    q = qpos[..., 3:7]
+    w, x, y, z = q[..., 0], q[..., 1], q[..., 2], q[..., 3]
+    grav = _rotate_inv(q, jnp.array([0.0, 0.0, -1.0], qpos.dtype))
+    yaw = jnp.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+    zero = jnp.zeros_like(yaw)
+    lin_h = _rotate_inv(jnp.stack([jnp.cos(yaw / 2), zero, zero, jnp.sin(yaw / 2)], -1), qvel[..., :3])
+    return jnp.concatenate([qpos[..., 7:] - q0, qvel[..., 6:] * SCALE["joint_vel"], grav,
+                            qvel[..., 3:6] * SCALE["ang_vel"], lin_h, qpos[..., 2:3]], -1)
+
+
+class CompactTrackingEnv(TrackingEnv):
+    """task.library = "compact": only the reference qpos, qvel (float32) and last (int32) live on the device (288 B per
+    frame; BONES-SEED's 47.3M frames take 13.6 GB). The goal features and the reference anchor pose are computed per
+    env from them; the tracked bodies' reference states at batch level (ref_bodies) with NablaEngine's batched
+    kinematics (jax_ffi.kinematics_forward) or MJX. The same MDP as the full tables up to float32 rounding. The
+    task-level functions act on whole batches (batched = True), because the engine's kinematics has no vmap rule."""
+    TABLES = ("ref_qpos", "ref_qvel", "ref_last")
+    batched = True
+
+    def __init__(self, lib, cfg, scene, share=None):
+        """share: another CompactTrackingEnv whose library (device tables) this env uses by reference (lib unused)."""
+        self.ref_kin = None  # set_ref_kinematics; None: MJX
+        self._share = share
+        super().__init__(lib if share is None else share, cfg, scene)
+        m = self.m
+        ids = np.asarray(self.body_ids)
+        self._ref_ipos = jnp.asarray(m.body_ipos[ids], jnp.float32)  # nominal COM offsets (ref_vel_point com)
+        chain, b = [], self.torso_id  # bodies from the root's child down to the anchor (ref_anchor)
+        while b != 1:
+            chain.append(b)
+            b = int(m.body_parentid[b])
+        self._torso_chain = chain[::-1]
+
+    def set_library(self, lib):
+        if getattr(self, "_share", None) is not None:  # the other env's arrays, nothing uploaded
+            o, self._share = self._share, None
+            for k in (*self.TABLES, "lib_names", "starts", "lengths", "n_frames", "valid"):
+                setattr(self, k, getattr(o, k))
+            return
+        self.lib_names = list(lib.names)
+        self.ref_qpos = jnp.asarray(lib.qpos, jnp.float32)
+        self.ref_qvel = jnp.asarray(lib.qvel, jnp.float32)
+        self.ref_last = jnp.asarray(lib.last, jnp.int32)
+        assert len(lib.last) * lib.qpos.shape[1] < 2 ** 31, "compact library: int32 gather indices (< ~59.6M frames)"
+        self.starts = np.asarray(lib.starts)
+        self.lengths = np.asarray(lib.last)[self.starts] - self.starts + 1
+        self.n_frames = len(lib.last)
+        self.valid = np.arange(self.n_frames) < np.asarray(lib.last)
+
+    def set_ref_kinematics(self, fn):
+        """fn(qpos (B, nq), qvel (B, nv), com (B, k)) -> (qpos_n, xpos, xquat, cvel, subtree_com) of all bodies, as
+        NablaEngine's jax_ffi.kinematics_forward; None: MJX."""
+        self.ref_kin = fn
+
+    # ---------------------------------------------------------------- per env (overrides of the table readers)
+    def ref_anchor(self, frame):
+        """The anchor (torso) world pose from the reference qpos alone, as MuJoCo's kinematics computes it."""
+        m, qpos = self.m, self.ref_qpos[frame]
+        xp, xq = qpos[:3], qpos[3:7] / jnp.linalg.norm(qpos[3:7])
+        for b in self._torso_chain:
+            j = int(m.body_jntadr[b])
+            qa = int(m.jnt_qposadr[j])
+            xp = xp + mjm.rotate(jnp.asarray(m.body_pos[b], jnp.float32), xq)
+            xq = mjm.quat_mul(xq, jnp.asarray(m.body_quat[b], jnp.float32))
+            xq = mjm.quat_mul(xq, mjm.axis_angle_to_quat(jnp.asarray(m.jnt_axis[j], jnp.float32),
+                                                         qpos[qa] - float(m.qpos0[qa])))
+            xq = xq / jnp.linalg.norm(xq)
+        return xp, xq
+
+    def goal_ref(self, frame):
+        idx = jnp.minimum(frame + jnp.arange(FUTURE), self.ref_last[frame])
+        return goal_features_jnp(self.ref_qpos[idx], self.ref_qvel[idx], self.q0).reshape(-1)
+
+    def goal_window(self, f0, h):
+        """goal_ref along the clip from frame f0, (h, FUTURE * 68): row t = goal_ref(min(f0 + t, last[f0])), from the
+        features of the h + FUTURE - 1 distinct frames."""
+        rows = jnp.minimum(f0 + jnp.arange(h + FUTURE - 1), self.ref_last[f0])
+        g = goal_features_jnp(self.ref_qpos[rows], self.ref_qvel[rows], self.q0)
+        return g[jnp.arange(h)[:, None] + jnp.arange(FUTURE)[None, :]].reshape(h, -1)
+
+    def ref_rows(self, f):
+        raise ValueError("compact reference library: the tracked bodies' reference is computed at batch level "
+                         "(ref_bodies)")
+
+    # ---------------------------------------------------------------- batch level
+    def _kin_mjx(self, qpos, qvel, com):
+        def one(q, v):
+            d = self._post(self.mx, self.d0.replace(qpos=q, qvel=v))
+            return d.qpos, d.xpos, d.xquat, d.cvel, d.subtree_com
+        return jax.vmap(one)(qpos, qvel)
+
+    def _ref_from_kin(self, xpos, xquat, cvel, sc):
+        """The tracked bodies' (pos, quat, lin, ang) from all bodies' kinematics; the linear velocity moved from the
+        root subtree COM (cvel's point) to the body origin (ref_vel_point origin, as the robot's) or to each body's COM
+        (com, as the full tables)."""
+        ids = self.body_ids
+        pos, quat, ang = xpos[:, ids], xquat[:, ids], cvel[:, ids, :3]
+        if self.cfg.ref_vel_point == "origin":
+            return pos, quat, cvel[:, ids, 3:] - jnp.cross(pos - sc[:, self.root_com_id, None], ang), ang
+        xipos = pos + jax.vmap(jax.vmap(mjm.rotate))(jnp.broadcast_to(self._ref_ipos, pos.shape), quat)
+        return pos, quat, cvel[:, ids, 3:] - jnp.cross(xipos - sc[:, self.root_com_id, None], ang), ang
+
+    def ref_bodies(self, frames):
+        """The tracked bodies' reference at `frames` (n,) as (pos, quat, lin, ang) of (n, 14, .): one batched
+        kinematics call under stop_gradient, its outputs named REF_NAME."""
+        from jax.ad_checkpoint import checkpoint_name
+        q, v = jax.lax.stop_gradient((self.ref_qpos[frames], self.ref_qvel[frames]))
+        if self.ref_kin is not None:
+            from nablaengine import jax_ffi
+            out = self.ref_kin(q, v, jnp.zeros((frames.shape[0], jax_ffi._com_words()), jnp.float32))
+        else:
+            out = self._kin_mjx(q, v, None)
+        return tuple(checkpoint_name(x, REF_NAME) for x in self._ref_from_kin(*out[1:]))
+
+    def static_goals(self, index0, horizon):
+        return jax.vmap(lambda f0: self.goal_window(f0, horizon))(index0).transpose(1, 0, 2)
+
+    def reset(self, key, frame):
+        return jax.vmap(super().reset)(key, frame)
+
+    def policy_obs(self, state, key):
+        return jax.vmap(super().policy_obs)(state, key)
+
+    def critic_obs(self, state):
+        return jax.vmap(super().critic_obs)(state)
+
+    def terminated(self, state):
+        return jax.vmap(super().terminated)(state)
+
+    def truncated(self, state):
+        return jax.vmap(super().truncated)(state)
+
+    def hazard_features(self, state):
+        return jax.vmap(super().hazard_features)(state)
+
+    def reward(self, prev, state, action):
+        return jax.vmap(super().reward)(prev, state, action, self.ref_bodies(state.index))
+
+    def restore(self, c):
+        return jax.vmap(super().restore)(c)
+
+    def select_probe(self, states, key):
+        k2, k3 = jax.random.split(key)
+        n = states.index.shape[0]
+        q = states.dx.qpos + 0.01 * jax.random.normal(k2, states.dx.qpos.shape)
+        v = states.dx.qvel + 0.1 * jax.random.normal(k3, states.dx.qvel.shape)
+        s_a = jax.vmap(self.finish_physics)(states, jnp.zeros((n, self.nu)), q, v, states.dx.qacc_warmstart)
+        return s_a, self.restore(self.compact(states))

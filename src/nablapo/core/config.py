@@ -40,6 +40,12 @@ class WindowConfig:
                                    "type of the joint task): the median of the cotangent clip and, with action "
                                    "targets, the median of their clip and the RMS of their step are taken over the "
                                    "rows of each group instead of the whole batch", bitwise=True)
+    fail_penalty: tuple[float, ...] = opt((), "(P, start): from update start on, the actor objective's step reward is "
+                                              "r - P (1 - c(s')), c the task's smooth survival (TaskEnv.survival) of the "
+                                              "simulator's next state, so the gradient of the fall estimate flows through "
+                                              "the exact Jacobians; the critic's reward stays r; empty: off", bitwise=True)
+    fail_tau: tuple[float, ...] = opt((0.02, 0.04), "temperatures of the smooth survival of fail_penalty (positions, "
+                                                    "angles)", bitwise=True)
 
 
 @dataclass(frozen=True)
@@ -65,6 +71,18 @@ class TargetConfig:
                                   "s)^2 / sum_i w_i added to the regression loss, M the task's left-right mirror "
                                   "(TaskEnv.mirror), w_i the task's row weight (TaskEnv.mirror_weight), s the action "
                                   "scale; 0: off", min=0.0, bitwise=True)
+    steps_early: tuple[int, ...] = opt((), "(M_early, U): phased regression, M_early regression steps per update in "
+                                           "updates u with u + 1 < U, then `steps` (two compiled update programs); the "
+                                           "regression learning-rate schedule stays a function of the update index (the "
+                                           "optimizer's step count is mapped back to updates); empty: `steps` throughout",
+                                       bitwise=True)
+    clip_to_range: bool = opt(False, "clip each target to the task's setpoint range in action units "
+                                     "(TaskEnv.action_limits; with residual actions shifted per row by the step's "
+                                     "reference frame, TaskEnv.action_shift), so outputs beyond the range are pulled "
+                                     "back to it", bitwise=True)
+    update_rms_clip: float = opt(0.0, "> 0: after each regression optimizer step, each parameter tensor's update is "
+                                      "scaled so its RMS is at most this many times the step's learning rate; 0: off",
+                                 min=0.0, bitwise=True)
 
 
 @dataclass(frozen=True)
@@ -97,6 +115,12 @@ class CriticConfig:
                                 "+-10", min=0.0, bitwise=True)
     norm_source: str = opt("post", "states whose critic inputs update the statistics: post (after each transition) or "
                                    "pre (before it)", choices=("post", "pre"), bitwise=True)
+    epochs_late: tuple[int, ...] = opt((), "(E, update): from that update on only the first E of the `epochs` epochs "
+                                           "run (a live count, no recompilation); a skipped epoch costs nothing and still "
+                                           "advances the critic's learning-rate schedule; empty: all epochs", bitwise=True)
+    skip_loss: float = opt(0.0, "> 0: a critic fit whose mean loss is at least this value, or whose new parameters or "
+                                "optimizer state are non-finite, is not applied (skip and count, training goes on); "
+                                "0: off", min=0.0, bitwise=True)
 
 
 @dataclass(frozen=True)
@@ -108,6 +132,8 @@ class CollectorConfig:
     noise: float = opt(0.1, "standard deviation of the collector's Gaussian action noise (action units)", min=0.0,
                        bitwise=True)
     utd: float = opt(0.4, "policy updates per collector step", min=1e-6, bitwise=True)
+    warmup: int = opt(0, "collector steps before the first update (with any collector; not on resume). 0: none "
+                         "(a world model then still takes its own wm.collect_warmup steps)", min=0, bitwise=True)
 
 
 @dataclass(frozen=True)
@@ -130,6 +156,10 @@ class OptimConfig:
                                      "gradient's global norm before clipping is non-finite or above this value, and "
                                      "training stops (HALTED); 0: off (non-finite gradients are skipped)", min=0.0,
                                 bitwise=True)
+    skip_grad_norm: float = opt(0.0, "> 0: skip and count: an update whose actor gradient's global norm (with action "
+                                     "targets: the mean regression loss) is at least this value or non-finite, or whose "
+                                     "new actor or optimizer state is non-finite, does not apply its actor step "
+                                     "(regression steps); training goes on; 0: off", min=0.0, bitwise=True)
     muon_rms: float = opt(0.0, "> 0: Muon (optax.contrib.muon, Newton-Schulz orthogonalisation, Nesterov momentum 0.95) on "
                                "the hidden matrices of the actor's MLPs (all but each MLP's first and last layer) in the "
                                "actor optimizer and the action-target regression, with the step scaled to this RMS "

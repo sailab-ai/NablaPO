@@ -22,18 +22,47 @@ def init_buffer(cfg, horizon, n, hist_dim, goal_dim, nu, opt_state, it0=0):
     return buf
 
 
+def phased_schedule(base, steps_early, steps):
+    """learner.targets.steps_early = (M2, U): the regression learning rate at optimizer step count c with M2 steps per
+    update before update U and `steps` after: the update index u = c / M2 for c < M2 U, else U + (c - M2 U) / steps,
+    and the schedule `base` (counted in optimizer steps at `steps` per update) at u x steps."""
+    m2, hold = steps_early
+    if not callable(base):
+        return base
+
+    def f(count):
+        u = jnp.where(count < m2 * hold, count / m2, hold + (count - m2 * hold) / steps)
+        return base(u * steps)
+    return f
+
+
+def update_rms_clip(u, st, k, lr_fn, lr0):
+    """Each tensor of the update u scaled so its RMS is <= k x the learning rate of the step just taken (lr_fn at the
+    optimizer state's schedule count - 1; lr0 for a constant rate)."""
+    cnt = [x.count for x in jax.tree_util.tree_leaves(st, is_leaf=lambda x: isinstance(x, optax.ScaleByScheduleState))
+           if isinstance(x, optax.ScaleByScheduleState)]
+    lr_t = lr_fn(cnt[0] - 1) if (callable(lr_fn) and cnt) else lr0
+    cap = k * lr_t
+    return jax.tree_util.tree_map(lambda x: x * jnp.minimum(1.0, cap / (jnp.sqrt(jnp.mean(x ** 2)) + 1e-30)), u)
+
+
 def make_update(cfg, horizon, n, cot_clip, decay_steps, action_scale, actor_apply, opt, decay_start=0, mirror=None,
-                n_groups=1):
+                n_groups=1, lr_fn=None, limits=None):
     """mirror: the task's Mirror (hist, goal, action maps) when cfg.mirror_loss > 0; n_groups: the task's row groups
-    (outs["group"], learner.window.group_stats)."""
+    (outs["group"], learner.window.group_stats); lr_fn: the regression optimizer's learning-rate schedule (for
+    cfg.update_rms_clip); limits: (lo, hi) the task's setpoint range in action units (cfg.clip_to_range; the window
+    records each row's shift as outs["a_shift"] for residual actions)."""
     kappa = cot_clip if cfg.clip < 0 else cfg.clip
     bound = cfg.action_bound
     sym = cfg.mirror_loss
     assert sym <= 0 or mirror is not None, "learner.targets.mirror_loss needs a task with TaskEnv.mirror"
-    """update(actor, buf, grad_a, outs, key) -> (actor, buf, mean regression loss, stats). grad_a: dJ/da_t of the
-    window (H, n, nu), as the gradient of -J (so the ascent direction is -grad_a)."""
+    assert not cfg.clip_to_range or (limits is not None and bound <= 0), \
+        "learner.targets.clip_to_range: a task with TaskEnv.action_limits, not with action_bound"
+    """update(actor, buf, grad_a, outs, key, steps=None) -> (actor, buf, mean regression loss, stats). grad_a: dJ/da_t
+    of the window (H, n, nu), as the gradient of -J (so the ascent direction is -grad_a); steps: regression steps of
+    this program (default cfg.steps)."""
 
-    def update(actor, buf, grad_a, outs, key):
+    def update(actor, buf, grad_a, outs, key, steps=None):
         delta = cfg.step_rms
         if cfg.step_floor < 1.0 and decay_steps > 0:
             delta = delta * cosine_fraction(buf["it"], decay_steps, cfg.step_floor, decay_start)
@@ -77,6 +106,9 @@ def make_update(cfg, horizon, n, cot_clip, decay_steps, action_scale, actor_appl
         if bound > 0:  # step from the applied action; targets inside the range; saturated rows regress to it
             tgt = jnp.clip(jnp.clip(a_pi, -bound, bound) + eta * g, -bound, bound)
             w_rows = live | jnp.any(jnp.abs(a_pi) > bound, -1)
+        elif cfg.clip_to_range:  # the setpoint range in action units, moved by the row's shift (residual actions)
+            sh = outs["a_shift"] if "a_shift" in outs else 0.0
+            tgt = jnp.clip(a_pi + eta * g, limits[0] - sh, limits[1] - sh)
         else:
             tgt = a_pi + eta * g
         j = buf["count"] % cfg.windows
@@ -108,9 +140,11 @@ def make_update(cfg, horizon, n, cot_clip, decay_steps, action_scale, actor_appl
 
             lb, gr = jax.value_and_grad(lf)(p)
             u, st = opt.update(gr, st, p)
+            if cfg.update_rms_clip > 0:
+                u = update_rms_clip(u, st, cfg.update_rms_clip, lr_fn, cfg.lr)
             return (optax.apply_updates(p, u), st), lb
 
-        (actor, st), ls = jax.lax.scan(reg, (actor, buf["opt"]), jax.random.split(key, cfg.steps))
+        (actor, st), ls = jax.lax.scan(reg, (actor, buf["opt"]), jax.random.split(key, steps or cfg.steps))
         return actor, {**buf, "opt": st}, jnp.mean(ls), stats
 
     return update

@@ -4,4 +4,4 @@ Importing the package loads nothing heavy (no JAX, no simulator, no extension). 
 docs/api.md.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"

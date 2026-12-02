@@ -12,7 +12,7 @@ from ..api import Built, DRTerm, SamplerSpace, Task, Term
 from ..g1 import model as g1
 from . import motion
 from .config import TrackingConfig
-from .env import BODIES, STD, TrackingEnv
+from .env import BODIES, REF_NAME, STD, CompactTrackingEnv, TrackingEnv
 
 
 def scene_path():
@@ -40,6 +40,15 @@ class TrackingTask(Task):
 
     def library(self):
         cfg = self.cfg
+        if cfg.dataset == "bones_seed":
+            if cfg.library != "compact":
+                raise ValueError("task.dataset = bones_seed needs task.library = compact (its full tables would take "
+                                 "~60 GB)")
+            from . import bones_seed
+            lib = bones_seed.load(cfg.data_dir)
+            if tuple(cfg.clips) != ("all",):
+                lib = bones_seed.subset(lib, cfg.clips)
+            return lib
         d = motion.lafan1_dir(cfg.data_dir)
         names = motion.clip_names(d) if tuple(cfg.clips) == ("all",) else list(cfg.clips)
         if not names:
@@ -47,12 +56,17 @@ class TrackingTask(Task):
         ref_model = mujoco.MjModel.from_xml_path(str(scene_path()))
         return motion.load_lafan1(d, names, ref_model, BODIES)
 
-    def make_env(self, lib=None, eval_mode=False):
-        """A TrackingEnv; eval_mode: every DR term and noise off (the evaluation setting)."""
+    def make_env(self, lib=None, eval_mode=False, share=None):
+        """A TrackingEnv; eval_mode: every DR term and noise off (the evaluation setting). share: a compact env whose
+        library (device tables) the new env uses by reference instead of loading one."""
         cfg = self.cfg
         if eval_mode:
             off = {f.name: "off" for f in dataclasses.fields(cfg.dr) if not f.name.endswith("_range")}
             cfg = dataclasses.replace(cfg, dr=dataclasses.replace(cfg.dr, **off))
+        if cfg.library == "compact":
+            if share is not None:
+                return CompactTrackingEnv(None, cfg, scene_path(), share=share)
+            return CompactTrackingEnv(lib if lib is not None else self.library(), cfg, scene_path())
         return TrackingEnv(lib if lib is not None else self.library(), cfg, scene_path())
 
     def eval_env(self, env):
@@ -69,12 +83,32 @@ class TrackingTask(Task):
             from ...physics import engine
             env.physics = engine.make(env.m, sizes, env.foot_pairs, env.torso_id, normal=cfg.engine_normal,
                                       clamp_kv=cfg.engine_clamp_kv, engine=cfg.engine)
-            return {"backend": "engine", **engine.info(env.physics[sizes[0]])}
-        from ...physics import warp_backend
-        env.physics = warp_backend.make(env.m, sizes, env.foot_pairs, env.torso_id, train=train,
-                                        adj_normal=cfg.warp_adj_normal, adj_parallel=cfg.warp_adj_parallel,
-                                        ift_solve=cfg.warp_ift_solve)
-        return {"backend": "warp"}
+            rec = {"backend": "engine", **engine.info(env.physics[sizes[0]])}
+        else:
+            from ...physics import warp_backend
+            env.physics = warp_backend.make(env.m, sizes, env.foot_pairs, env.torso_id, train=train,
+                                            adj_normal=cfg.warp_adj_normal, adj_parallel=cfg.warp_adj_parallel,
+                                            ift_solve=cfg.warp_ift_solve)
+            rec = {"backend": "warp"}
+        if cfg.library == "compact":
+            rec["ref_kinematics"] = self.attach_ref_kinematics(env)
+        return rec
+
+    def attach_ref_kinematics(self, env):
+        """Compact library: the tracked bodies' reference kinematics of task.ref_kinematics; returns the one used."""
+        mode = self.cfg.ref_kinematics
+        if mode == "auto":
+            import importlib.util
+
+            import jax
+            mode = "engine" if (importlib.util.find_spec("nablaengine") is not None
+                                and jax.default_backend() == "gpu") else "mjx"
+        if mode == "engine":
+            from ...physics import engine
+            env.set_ref_kinematics(engine.ref_kinematics(env.m, env.foot_pairs, env.torso_id, self.cfg.engine))
+        else:
+            env.set_ref_kinematics(None)
+        return mode
 
     def build(self, ctx):
         lib = self.library()
@@ -85,16 +119,23 @@ class TrackingTask(Task):
         space = SamplerSpace("library", env.n_frames, clip_starts=env.starts, clip_lengths=env.lengths,
                              bin_size=bin_size, valid=env.valid)
         record = {"physics": rec, "clips": len(lib.names), "frames": env.n_frames, "data_sha256": lib.source}
+        if self.cfg.library == "compact":
+            record["library"] = {"mode": "compact", **{k: v for k, v in getattr(lib, "meta", {}).items()
+                                                       if k in ("sha", "ref_height", "z_sha1", "format")}}
         remat = diag = None
+        extra = (REF_NAME,) if self.cfg.library == "compact" else ()
         if self.cfg.physics == "engine":
             from ...physics import engine
-            remat, diag = engine.remat_policy(), engine.diagnostics
+            remat, diag = engine.remat_policy(*extra), engine.diagnostics
+        elif extra:
+            import jax
+            remat = jax.checkpoint_policies.save_only_these_names(*extra)
         return Built(env=env, space=space, record=record, batch_sizes=sizes, remat_policy=remat, diagnostics=diag)
 
     def evaluator(self, protocol, ctx):
         """The tracking evaluator of a protocol (configs/eval/), on the library of ctx["lib"] when given."""
         from .evaluate import TrackingEvaluator
-        return TrackingEvaluator(self, protocol, ctx["actor_spec"], ctx.get("lib"))
+        return TrackingEvaluator(self, protocol, ctx["actor_spec"], ctx.get("lib"), share=ctx.get("env"))
 
     def policy_spec(self, env):
         m = env.m

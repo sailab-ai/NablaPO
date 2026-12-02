@@ -85,7 +85,8 @@ def termination_penalty(hazard, thresholds, weight, offsets, dt):
 
 
 def make_window(env, cfg, gamma, actor_fns, critic_apply, g_max=None, record_pre=False, record_obs=False,
-                remat_policy=None, skip=None, eps=1e-5, wmodel=None, record_aux=False, record_sym=False):
+                remat_policy=None, skip=None, eps=1e-5, wmodel=None, record_aux=False, record_sym=False,
+                record_shift=False):
     """The window objective: rollout(actor, critic, cnorm, start, reset_state, key, tables, probe=None, delta=None)
     -> (-J, (final state, per-step records)), J the mean over envs of the discounted window return.
 
@@ -94,7 +95,10 @@ def make_window(env, cfg, gamma, actor_fns, critic_apply, g_max=None, record_pre
     per-step action gradients dJ/da_t. g_max: the value bound (None: no bound). skip: the select skip mask of the
     task state (core.tree.skip_mask). wmodel / wp: WM mode backward (core.wm). record_aux: record the task's
     TaskEnv.aux_record of every state reached (the auxiliary models' batch, core.aux). record_sym: record the task's
-    mirror-loss row weight (TaskEnv.mirror_weight) of each step's observed state."""
+    mirror-loss row weight (TaskEnv.mirror_weight) of each step's observed state. record_shift: record the task's
+    setpoint-range shift (TaskEnv.action_shift) of each step's state (learner.targets.clip_to_range).
+    cfg.fail_penalty: the actor objective's reward r - P (1 - c(s')) with P = tables["learner/fail_pen"] (a live
+    scalar, 0 before its start update) and c the task's smooth survival (TaskEnv.survival); the records keep r."""
     from .critic import normalize as _normalize
     normalize = lambda nrm, x: _normalize(nrm, x, eps)  # noqa: E731
     act_apply, act_encode, act_decode = actor_fns
@@ -106,6 +110,9 @@ def make_window(env, cfg, gamma, actor_fns, critic_apply, g_max=None, record_pre
         assert hasattr(env, "row_group") and getattr(env, "row_groups", 0) > 0, \
             "learner.window.group_stats needs a task with TaskEnv.row_group and row_groups"
     pen_on = cfg.term_penalty > 0
+    fail_on = bool(cfg.fail_penalty)
+    if fail_on:
+        assert hasattr(env, "survival"), "learner.window.fail_penalty needs a task with TaskEnv.survival"
     if pen_on:
         assert len(cfg.term_penalty_offsets) == len(env.hazard_thresholds), \
             "learner.window.term_penalty_offsets: one offset per hazard feature of the task"
@@ -160,10 +167,14 @@ def make_window(env, cfg, gamma, actor_fns, critic_apply, g_max=None, record_pre
                 v_gap = jax.lax.stop_gradient(v2 - v_pre)
                 v2 = jnp.where(trunc, v_pre, v2)
             r = jnp.where(jnp.isfinite(r), r, 0.0)
+            r_a = r  # the actor objective's step reward (the records keep r)
+            if fail_on:
+                svx = e.survival(s2, tuple(cfg.fail_tau))
+                r_a = r - tables["learner/fail_pen"] * (1.0 - jnp.where(jnp.isfinite(svx), svx, 0.0))
             v2 = jnp.where(jnp.isfinite(v2), v2, 0.0)
             if g_max is not None:
                 v2 = jnp.clip(v2, -g_max, g_max)
-            acc = acc + gam * surv * r
+            acc = acc + gam * surv * r_a
             gam = gam * gamma
             total = total + jnp.where(done, acc + gam * surv * v2 * (1.0 - term), 0.0)
             if cfg.mask_after_done:
@@ -183,6 +194,10 @@ def make_window(env, cfg, gamma, actor_fns, critic_apply, g_max=None, record_pre
                 out["hist"] = jax.lax.stop_gradient(hist).astype(jnp.bfloat16)
                 out["goal"] = jax.lax.stop_gradient(goal).astype(jnp.bfloat16)
                 out["a_pi"] = jax.lax.stop_gradient(a_pi)
+            if record_shift:
+                sh = e.action_shift(state.index)
+                if sh is not None:
+                    out["a_shift"] = jax.lax.stop_gradient(sh)
             if record_sym:
                 out["symw"] = jax.lax.stop_gradient(jax.vmap(e.mirror_weight)(state))
             if grouped:

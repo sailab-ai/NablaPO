@@ -203,15 +203,26 @@ def init_net(key, d_in, hidden, d_out, ln):
     return net
 
 
-def mlp(net, x):
+def dot(x, w, precision="fp32"):
+    """x @ w: fp32; bf16 = bf16 operands with fp32 products; bf16x = bf16 operands and bf16 products (fp32
+    accumulation), cast back to fp32, so the backward matmuls run in bf16 too."""
+    if precision == "bf16x":
+        return jnp.dot(x.astype(jnp.bfloat16), w.astype(jnp.bfloat16),
+                       preferred_element_type=jnp.bfloat16).astype(jnp.float32)
+    if precision == "bf16":
+        return jnp.dot(x.astype(jnp.bfloat16), w.astype(jnp.bfloat16), preferred_element_type=jnp.float32)
+    return x @ w
+
+
+def mlp(net, x, precision="fp32"):
     for p in net[:-1]:
-        h = x @ p["w"] + p["b"]
+        h = dot(x, p["w"], precision) + p["b"]
         if "ln_g" in p:
             mu = jnp.mean(h, -1, keepdims=True)
             var = jnp.mean((h - mu) ** 2, -1, keepdims=True)
             h = (h - mu) * jax.lax.rsqrt(var + 1e-5) * p["ln_g"] + p["ln_b"]
         x = jax.nn.silu(h)
-    return x @ net[-1]["w"] + net[-1]["b"]
+    return dot(x, net[-1]["w"], precision) + net[-1]["b"]
 
 
 # ------------------------------------------------------------------ running normalisers (it)
@@ -241,8 +252,10 @@ class WM:
     """arch 'it' (the structured residual world model of InstantTrack) or 'sm' on a Layout;
     params = {"net": [...], "norm": {...}} (sm: norm unused, empty)."""
 
-    def __init__(self, L, arch, nu, ctx_dim=0):
+    def __init__(self, L, arch, nu, ctx_dim=0, precision="fp32", unroll=False):
+        """precision: the matmuls of the network (see dot); unroll: the window loss's scan unrolled."""
         self.L, self.arch, self.nu, self.ctx_dim = L, arch, nu, int(ctx_dim)
+        self.precision, self.unroll = precision, bool(unroll)
         if arch == "sm":  # fixed scales for root and joints; aux (touch) 10 / 10, input log1p
             r_in = [1.0] + [1.0] * 6 + [1.0] * 3 + [2.0] * 3 if L.free else []
             self.in_scale = np.array(r_in + [1.0] * len(L.feat_q) + [5.0] * L.nj + [1.0] * L.na, np.float32)
@@ -408,12 +421,13 @@ class WM:
     def step(self, wm, s, a, ctx=None):
         """s (..., ns), a (..., nu) applied action (task units of the model input), ctx (..., ctx_dim) -> next s."""
         if self.arch == "sm":
-            return self.sm_integrate(s, mlp(wm["net"], jnp.concatenate([self.sm_features(s), *self._inputs(a, ctx)], -1)))
+            return self.sm_integrate(s, mlp(wm["net"], jnp.concatenate([self.sm_features(s), *self._inputs(a, ctx)], -1),
+                                            self.precision))
         nm = wm["norm"]
         S = self.S(s)
         x = (jnp.concatenate([self.it_features(S), *self._inputs(a, ctx)], -1) - nm["inp"]["mean"]) \
             / nstd(nm["inp"], EPS_IN)
-        y = mlp(wm["net"], x)
+        y = mlp(wm["net"], x, self.precision)
         return self.vec(self.it_integrate(S, y * nstd(nm["out"], EPS_OUT) + nm["out"]["mean"]))
 
     def window_loss(self, net, norm, s0, s1, acts, mask, ctx=None):
@@ -434,7 +448,7 @@ class WM:
                 s2 = self.step(wm, s, a, ctx)
                 e = self.sm_error(s2, t)
                 return s2, (jnp.sum(e * e, -1), jnp.mean(e * e, -1))
-        _, (e, nse) = jax.lax.scan(body, s0, (acts, s1))
+        _, (e, nse) = jax.lax.scan(body, s0, (acts, s1), unroll=self.unroll)
         e, nse = jnp.where(mask > 0, e, 0.0), jnp.where(mask > 0, nse, 0.0)
         if self.arch == "it":  # summed over valid steps, / batch
             loss = jnp.sum(e) / s0.shape[0]

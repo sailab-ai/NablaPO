@@ -46,7 +46,13 @@ def make_fit(cfg, gamma, critic_apply, opt):
     variance before, after]): cfg.epochs x cfg.minibatches Adam steps on the window's TD(lambda) targets, fit on the
     pre- or post-transition critic input (cfg.state)."""
 
-    def fit(critic, st, cnorm, outs, key):
+    late, guard = bool(cfg.epochs_late), cfg.skip_loss > 0
+    if late:
+        assert 1 <= cfg.epochs_late[0] <= cfg.epochs, "learner.critic.epochs_late: 1 <= E <= epochs"
+
+    def fit(critic, st, cnorm, outs, key, ep_live=None):
+        """ep_live: with cfg.epochs_late the live epoch count (int32 scalar; epochs >= it are skipped)."""
+        c_in, st_in = critic, st
         tgt = td_lambda(outs["r"], outs["term"], outs["done"], outs["v2"], gamma, cfg.lam)
         xs = outs["cobs_pre" if cfg.state == "pre" else "cobs"]
         x = normalize(cnorm, xs.reshape(-1, xs.shape[-1]), eps)
@@ -77,8 +83,30 @@ def make_fit(cfg, gamma, critic_apply, opt):
             carry, ls = jax.lax.scan(mini, carry, jnp.arange(cfg.minibatches))
             return carry, ls.mean()
 
-        (critic, st), ls = jax.lax.scan(epoch, (critic, st), jax.random.split(key, cfg.epochs))
+        if late:  # a skipped epoch: no compute; the integer step counts still advance by the minibatches
+            adv = lambda s_: jax.tree_util.tree_map(  # noqa: E731
+                lambda x: x + cfg.minibatches if (jnp.issubdtype(x.dtype, jnp.integer) and x.ndim == 0) else x, s_)
+            epoch_full = epoch
+
+            def epoch(carry, ke):  # noqa: F811
+                k, e = ke
+                return jax.lax.cond(e < ep_live, lambda cs: epoch_full(cs, k),
+                                    lambda cs: ((cs[0], adv(cs[1])), jnp.float32(jnp.nan)), carry)
+            (critic, st), ls = jax.lax.scan(epoch, (critic, st), (jax.random.split(key, cfg.epochs),
+                                                                  jnp.arange(cfg.epochs)))
+            loss = jnp.nanmean(ls)
+        else:
+            (critic, st), ls = jax.lax.scan(epoch, (critic, st), jax.random.split(key, cfg.epochs))
+            loss = ls.mean()
+        if guard:  # skip and count: a non-finite or exploding fit is not applied (q[4] = 1 when skipped)
+            fin = jnp.all(jnp.array([jnp.all(jnp.isfinite(x)) for x in jax.tree_util.tree_leaves((critic, st))
+                                     if jnp.issubdtype(x.dtype, jnp.floating)]))
+            ok = fin & (loss < cfg.skip_loss)
+            critic = jax.tree_util.tree_map(lambda a, b: jnp.where(ok, a, b), critic, c_in)
+            st = jax.tree_util.tree_map(lambda a, b: jnp.where(ok, a, b), st, st_in)
         q = jnp.concatenate([q0, quality(critic)])[jnp.array([0, 2, 1, 3])]
-        return critic, st, ls.mean(), tgt, q
+        if guard:
+            q = jnp.concatenate([q, (~ok).astype(q.dtype)[None]])
+        return critic, st, loss, tgt, q
 
     return fit

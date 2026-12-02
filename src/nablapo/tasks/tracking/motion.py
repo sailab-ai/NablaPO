@@ -90,10 +90,9 @@ def _foot_min_z(m, d):
     return min(zs)
 
 
-def process_clip(m, raw, bodies, fps_out=50.0, fps_in=30.0):
-    """raw rows (fps_in): root xyz, root quaternion (x, y, z, w), the joints -> the reference at fps_out: qpos
-    (floor-aligned: the 5th percentile of the lowest foot point at z = 0), qvel (central differences), and the world
-    poses and velocities of `bodies`."""
+def reference_qpos_qvel(m, raw, fps_out=50.0, fps_in=30.0):
+    """raw rows (fps_in) -> qpos at fps_out (floor-aligned: the 5th percentile of the lowest foot point at z = 0) and
+    qvel (central differences), float64; the first part of process_clip."""
     qpos = _resample(raw, fps_in, fps_out)
     d = mujoco.MjData(m)
     low = np.empty(len(qpos))
@@ -107,6 +106,15 @@ def process_clip(m, raw, bodies, fps_out=50.0, fps_in=30.0):
     for i in range(len(qpos)):
         a, b = max(i - 1, 0), min(i + 1, len(qpos) - 1)
         mujoco.mj_differentiatePos(m, qvel[i], (b - a) * dt, qpos[a], qpos[b])
+    return qpos, qvel
+
+
+def process_clip(m, raw, bodies, fps_out=50.0, fps_in=30.0):
+    """raw rows (fps_in): root xyz, root quaternion (x, y, z, w), the joints -> the reference at fps_out: qpos
+    (floor-aligned: the 5th percentile of the lowest foot point at z = 0), qvel (central differences), and the world
+    poses and velocities of `bodies`."""
+    qpos, qvel = reference_qpos_qvel(m, raw, fps_out, fps_in)
+    d = mujoco.MjData(m)
     body_ids = [m.body(n).id for n in bodies]
     nb = len(body_ids)
     body_pos = np.empty((len(qpos), nb, 3))

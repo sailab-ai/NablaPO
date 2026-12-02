@@ -33,9 +33,11 @@ layer that set each key) into its output directory.
 | Key | Default | Bitwise | What |
 |---|---|---|---|
 | `task.family` | `"tracking"` | no | task family. Choices: tracking. |
-| `task.dataset` | `"lafan1"` | yes | motion dataset. Choices: lafan1. |
-| `task.data_dir` | `""` | no | directory of the dataset's source files (empty: $LAFAN1_G1_DIR). |
-| `task.clips` | `["all"]` | yes | clip names, or all (every clip of the directory, sorted). |
+| `task.dataset` | `"lafan1"` | yes | motion dataset: lafan1 (the G1 retargets of LAFAN1, 40 clips) or bones_seed (the G1 retargets of BONES-SEED converted by scripts/download_bones_seed.sh: SuperMimic's filtered training set, 129,418 clips at raw root height; needs library = compact). Choices: lafan1, bones_seed. |
+| `task.data_dir` | `""` | no | directory of the dataset's files (empty: $LAFAN1_G1_DIR for lafan1, $BONES_SEED_DIR for bones_seed). |
+| `task.clips` | `["all"]` | yes | clip names, or all (every clip of the dataset: lafan1 sorted by name, bones_seed in the converted library's order). |
+| `task.library` | `"full"` | yes | reference library on the device: full = per-frame tables of every quantity the env reads (~1.3 KB per frame); compact = only qpos, qvel and the clip ends (288 B per frame), the goal features and the anchor pose computed per env and the tracked bodies' states per batch (the same MDP up to float32 rounding; required by bones_seed). Choices: full, compact. |
+| `task.ref_kinematics` | `"auto"` | no | compact library: kinematics of the tracked bodies' reference states: engine = NablaEngine's batched kinematics (CUDA), mjx = MJX (slower), auto = engine where NablaEngine is installed and a GPU is present, else mjx. Choices: auto, engine, mjx. |
 | `task.physics` | `"engine"` | yes | simulator backend of training: engine = NablaEngine, warp = the patched MuJoCo Warp. Choices: engine, warp. |
 | `task.solver_iterations` | `10` | yes | Newton iterations of the physics solver. |
 | `task.engine` | `"forest"` | yes | NablaEngine's engine for the G1: forest (the default since NablaEngine 1.0) or tree (the engine of the published runs). Choices: forest, tree. |
@@ -403,6 +405,8 @@ layer that set each key) into its output directory.
 | `learner.window.remat` | `true` | no | rematerialise each window step in the backward pass instead of keeping its residuals (less memory, more compute). |
 | `learner.window.hoist_encoder` | `false` | no | compute the goal encoder's outputs for a whole window in two batched calls before the scan (needs a task whose static goal is a function of the reset index, TaskEnv.static_goals); the same policy. |
 | `learner.window.group_stats` | `false` | yes | batch statistics per row group of the task (TaskEnv.row_group, e.g. the episode type of the joint task): the median of the cotangent clip and, with action targets, the median of their clip and the RMS of their step are taken over the rows of each group instead of the whole batch. |
+| `learner.window.fail_penalty` | `[]` | yes | (P, start): from update start on, the actor objective's step reward is r - P (1 - c(s')), c the task's smooth survival (TaskEnv.survival) of the simulator's next state, so the gradient of the fall estimate flows through the exact Jacobians; the critic's reward stays r; empty: off. |
+| `learner.window.fail_tau` | `[0.02, 0.04]` | yes | temperatures of the smooth survival of fail_penalty (positions, angles). |
 | `learner.targets.enabled` | `false` | yes | PODS-style action targets: regress the actor onto a + eta dJ/da instead of one gradient step on the window objective. |
 | `learner.targets.steps` | `8` | yes | regression minibatch steps per update. |
 | `learner.targets.windows` | `1` | yes | number of most recent windows kept for the regression. |
@@ -414,6 +418,9 @@ layer that set each key) into its output directory.
 | `learner.targets.action_bound` | `0.0` | yes | > 0: targets start from the policy action clipped to +-bound and are clipped to +-bound; rows saturated beyond the bound (no gradient through the clamp) regress to it; 0: targets a + eta g unclipped, gradient rows only. |
 | `learner.targets.eps` | `1e-08` | yes | epsilon of the regression's Adam. |
 | `learner.targets.mirror_loss` | `0.0` | yes | > 0: weight L of the mirror-symmetry loss L sum_i w_i mean((pi(o_i) - M pi(M o_i)) s)^2 / sum_i w_i added to the regression loss, M the task's left-right mirror (TaskEnv.mirror), w_i the task's row weight (TaskEnv.mirror_weight), s the action scale; 0: off. |
+| `learner.targets.steps_early` | `[]` | yes | (M_early, U): phased regression, M_early regression steps per update in updates u with u + 1 < U, then `steps` (two compiled update programs); the regression learning-rate schedule stays a function of the update index (the optimizer's step count is mapped back to updates); empty: `steps` throughout. |
+| `learner.targets.clip_to_range` | `false` | yes | clip each target to the task's setpoint range in action units (TaskEnv.action_limits; with residual actions shifted per row by the step's reference frame, TaskEnv.action_shift), so outputs beyond the range are pulled back to it. |
+| `learner.targets.update_rms_clip` | `0.0` | yes | > 0: after each regression optimizer step, each parameter tensor's update is scaled so its RMS is at most this many times the step's learning rate; 0: off. |
 | `learner.critic.hidden` | `[256, 128]` | yes | hidden widths of the critic MLP. |
 | `learner.critic.lam` | `0.95` | yes | lambda of the TD(lambda) value targets. |
 | `learner.critic.epochs` | `5` | yes | epochs over each update's windows. |
@@ -432,10 +439,13 @@ layer that set each key) into its output directory.
 | `learner.critic.norm_kind` | `"ema"` | yes | running statistics of the critic input: ema (rate norm_rate) or count (exact running mean / variance over all samples so far). Choices: ema, count. |
 | `learner.critic.norm_eps` | `1e-05` | yes | epsilon of the critic-input normalisation (x - mean) / sqrt(var + eps), clipped to +-10. |
 | `learner.critic.norm_source` | `"post"` | yes | states whose critic inputs update the statistics: post (after each transition) or pre (before it). Choices: post, pre. |
+| `learner.critic.epochs_late` | `[]` | yes | (E, update): from that update on only the first E of the `epochs` epochs run (a live count, no recompilation); a skipped epoch costs nothing and still advances the critic's learning-rate schedule; empty: all epochs. |
+| `learner.critic.skip_loss` | `0.0` | yes | > 0: a critic fit whose mean loss is at least this value, or whose new parameters or optimizer state are non-finite, is not applied (skip and count, training goes on); 0: off. |
 | `learner.collector.replay_steps` | `0` | yes | rows of the FIFO replay of collector states (each row one collector step of all collector envs); 0: no collector, windows continue from the previous window's end state. |
 | `learner.collector.envs` | `0` | yes | collector environments (0: learner.num_envs). |
 | `learner.collector.noise` | `0.1` | yes | standard deviation of the collector's Gaussian action noise (action units). |
 | `learner.collector.utd` | `0.4` | yes | policy updates per collector step. |
+| `learner.collector.warmup` | `0` | yes | collector steps before the first update (with any collector; not on resume). 0: none (a world model then still takes its own wm.collect_warmup steps). |
 | `learner.ema.decay` | `0.0` | yes | Polyak decay per update of the averaged actor (0: no average); evaluation and export read the average when it exists. |
 | `learner.ema.warmup` | `false` | yes | decay after n averaging steps min(decay, (1 + n) / (10 + n)). |
 | `learner.optim.lr` | `0.0002` | yes | learning rate of the critic and of the actor's direct gradient step. |
@@ -444,6 +454,7 @@ layer that set each key) into its output directory.
 | `learner.optim.global_clip` | `1.0` | yes | global-norm gradient clip of every optimizer. |
 | `learner.optim.elem_clip` | `0.1` | yes | element-wise gradient clip of the actor optimizers (0: none). |
 | `learner.optim.halt_grad_norm` | `0.0` | yes | > 0: the direct actor step (learner.targets off) is not applied when the actor gradient's global norm before clipping is non-finite or above this value, and training stops (HALTED); 0: off (non-finite gradients are skipped). |
+| `learner.optim.skip_grad_norm` | `0.0` | yes | > 0: skip and count: an update whose actor gradient's global norm (with action targets: the mean regression loss) is at least this value or non-finite, or whose new actor or optimizer state is non-finite, does not apply its actor step (regression steps); training goes on; 0: off. |
 | `learner.optim.muon_rms` | `0.0` | yes | > 0: Muon (optax.contrib.muon, Newton-Schulz orthogonalisation, Nesterov momentum 0.95) on the hidden matrices of the actor's MLPs (all but each MLP's first and last layer) in the actor optimizer and the action-target regression, with the step scaled to this RMS (consistent_rms); the other actor parameters use Adam with Nesterov momentum; 0: Adam. |
 | `learner.optim.mup_scale` | `false` | yes | muP step multipliers: Adam-handled hidden and output matrices step x mup_base / fan_in (input matrices, biases, normalisation parameters and Muon-handled matrices x1), in the actor, regression and critic optimizers. |
 | `learner.optim.mup_base` | `256.0` | yes | base width of the muP step multipliers. |
@@ -468,7 +479,7 @@ layer that set each key) into its output directory.
 
 | Key | Default | Bitwise | What |
 |---|---|---|---|
-| `wm.mode` | `"off"` | yes | where a world model fit online replaces the simulator in the windows: off = simulator forward and exact derivatives; backward = simulator forward with the model's derivatives; both = windows through the model from replay states with a direct actor step. Choices: off, backward, both. |
+| `wm.mode` | `"off"` | yes | where a world model fit online replaces the simulator in the windows: off = simulator forward and exact derivatives; backward = simulator forward with the model's derivatives; both = windows through the model from replay states with a direct actor step; aux = the model is fit on the collector replay but not used in the windows (the policy gets exact derivatives only); it drives the pre-exams (wm.pre_exam) and the deployment stream (sampler.stream). Choices: off, backward, both, aux. |
 | `wm.arch` | `"it"` | yes | world-model architecture: it (structured residual model with running normalisers) or sm (plain MLP with fixed scales). Choices: it, sm. |
 | `wm.hidden` | `[1024, 1024, 1024]` | yes | hidden widths of the world model. |
 | `wm.lr` | `0.0004` | yes | world-model learning rate. |
@@ -484,12 +495,24 @@ layer that set each key) into its output directory.
 | `wm.mirror` | `0.0` | yes | share of each world-model batch replaced by its left-right mirror image (tasks with TaskEnv.wm_mirror). |
 | `wm.survival_tau` | `[0.02, 0.04]` | yes | both: temperatures of the smooth survival (positions, angles). |
 | `wm.collect_warmup` | `64` | yes | collector steps before the first update. |
+| `wm.every` | `1` | yes | world-model optimizer steps only on every this-many-th update. |
+| `wm.precision` | `"fp32"` | yes | world-model matmuls: fp32, bf16 (bf16 operands, fp32 products) or bf16x (bf16 operands and products with fp32 accumulation, so the backward matmuls run in bf16 too). Choices: fp32, bf16, bf16x. |
+| `wm.unroll` | `false` | no | unroll the world-model loss over its window steps (one fused program, the same computation). |
+| `wm.pre_exam.every` | `0` | yes | > 0: every this many updates (once the exam scheduler is active, or from `start` without one) clips play from their first frame through the world model with the evaluated (EMA) policy and no noise; per clip the max danger ratio max_k (1 - margin_k / h_k) of the task's hazard features and the first failure frame go to the exam scheduler; 0: off. |
+| `wm.pre_exam.steps` | `300` | yes | steps per pre-exam play (a multiple of 50, or at most 50). |
+| `wm.pre_exam.rot` | `8` | yes | after every clip has a score: the clips with fused margin >= near plus the rotating slice clip_id % rot == round % rot. |
+| `wm.pre_exam.near` | `0.3` | yes | fused-margin threshold of the clips replayed every round. |
+| `wm.pre_exam.s` | `0.2` | yes | standard deviation of a fresh pre-exam measurement in the exam scheduler's margin fusion. |
+| `wm.pre_exam.batch` | `16384` | no | clips per pre-exam batch (memory only). |
+| `wm.pre_exam.start` | `0` | yes | first update of the pre-exams when no exam scheduler is attached. |
 
 ## `[sampler]`
 
 | Key | Default | Bitwise | What |
 |---|---|---|---|
 | `sampler.reset` | `"uniform"` | yes | reset sampler: uniform over the reset space, or std = return-weighted bins (a mix of uniform, softmax(-temperature x G_b / G_max) of the bins' running discounted return G_b, and the bins' slowly moving past weights). Choices: uniform, std. |
+| `sampler.draw` | `"frames"` | yes | how resets are drawn from the reset distribution: frames = one categorical draw over all frames (a float32 cumulative sum: biased beyond ~1M frames), bins = exact two-level draw (block of 1024 bins, bin, then uniformly one valid frame of the bin); evaluation-guided focus and frontier masses enter at bin level. Choices: frames, bins. |
+| `sampler.hard_floor_q` | `0.0` | yes | std: floor each bin's running return at its q-quantile over the bins with valid frames before the softmax (return softmax and past weights), so a few far-tail bins cannot take all the mass. 0: off. |
 | `sampler.uniform_over` | `"frames"` | yes | the uniform part of the reset distribution over library spaces: over valid frames, or over bins. Choices: frames, bins. |
 | `sampler.mix` | `[0.5, 0.4, 0.1]` | yes | std: weights of (uniform, return softmax, past weights). |
 | `sampler.temperature` | `25.0` | yes | std: softmax temperature on the normalised bin return. |
@@ -502,9 +525,24 @@ layer that set each key) into its output directory.
 | `sampler.probe_lead` | `[200, 450]` | yes | (min, max) frames a probe starts before its tile (uniform). |
 | `sampler.probe_window` | `10` | yes | bins before a probe's fall that receive its count. |
 | `sampler.probe_decay` | `0.7` | yes | decay of the bins' fall counts per sweep. |
+| `sampler.probe_reprobe` | `0.0` | yes | > 0: failure-set mode of the evaluation-guided probes (large libraries): the probe starts that fell form a set; each sweep re-probes up to this share of the probes from it (a start that survives leaves the set, one that falls again keeps its new fall frame) and spends the rest on new tiles in a fixed random order; the fall counts are recomputed from the set every sweep (no probe_decay). 0: off. |
+| `sampler.exams.frac` | `[]` | yes | exams (F0, F1, START, RAMP): from update START the first round(f x collector envs) collector columns play whole clips from their first frame to the clip end (no time limit; their episode counter is clamped below it), f rising linearly from F0 to F1 over RAMP updates; a per-clip exam table (margin = the episode's max danger ratio, failure frame) drives the exam clip choice and the frontier practice. Needs the data collector and sampler.draw = bins. Empty: off. |
+| `sampler.exams.mix` | `[0.6, 0.2]` | yes | exam clip sources (P, Q): P by margin priority, Q by training failure (the reset sampler's weight of the clip's hardest bin), the rest uniform. |
+| `sampler.exams.every` | `50` | yes | updates between refreshes of the exam clip queue and the frontier masses. |
+| `sampler.exams.queue` | `8192` | yes | exam clips per queue refresh. |
+| `sampler.exams.s0` | `0.15` | yes | margin noise of one exam (the priority's standard deviation at age 0). |
+| `sampler.exams.v` | `5e-05` | yes | margin drift variance per update of the priority's standard deviation. |
+| `sampler.exams.frontier_share` | `0.0` | yes | frontier practice: this share of the reset mass (non-exam collector resets and in-window resets) goes to the clips whose last exam failed: equal mass per clip, uniform over its frames from frontier_win before the failure to the clip end (bin level). 0: off. |
+| `sampler.exams.frontier_win` | `50` | yes | frames before an exam failure where the frontier starts. |
+| `sampler.start_exam_share` | `-1.0` | yes | with sampler.exams: once exams run, a window start is drawn from the replay entries of the exam columns with this probability, else from the other columns. < 0: off (uniform over the replay). |
 | `sampler.start` | `"uniform"` | yes | window start source: uniform over the filled replay of the data collector (learner.collector.replay_steps > 0), or continue = each window starts where the previous one ended (no collector). Choices: uniform, continue. |
 | `sampler.env_reset_every` | `16` | yes | tasks that reset themselves: updates between refreshes of the pool of reset states. |
 | `sampler.collector_noise` | `"constant"` | yes | collector noise schedule: constant at learner.collector.noise. Choices: constant. |
+| `sampler.stream.envs` | `0` | yes | > 0: deployment stream: this many worlds play clips from their first frame (clip probability proportional to 1 / length) through the world model (wm.mode != off) with the evaluated (EMA) policy and no noise, restarting at a fall or a clip end; 0: off. |
+| `sampler.stream.share` | `0.25` | yes | the last share of the window starts taken from stream worlds that have a whole window left in their clip. |
+| `sampler.stream.start` | `0` | yes | update from which the stream runs and feeds window starts (after its burn-in). |
+| `sampler.stream.steps` | `2` | yes | stream steps per update. |
+| `sampler.stream.burn` | `300` | yes | advances of `steps` steps when the stream starts, before it feeds window starts. |
 
 ## `[eval]`
 
@@ -515,6 +553,7 @@ layer that set each key) into its output directory.
 | `eval.every` | `0` | no | updates between evaluations inside training (0: none). |
 | `eval.dense_until` | `0` | no | before this update, evaluate every dense_every updates instead. |
 | `eval.dense_every` | `250` | no | updates between evaluations before dense_until. |
+| `eval.final_window` | `[]` | no | (first, last) update: after training, the same job evaluates every light checkpoint in this range with the protocols (one compile; for protocols too costly to run inside training); empty: none. |
 | `eval.actor` | `"ema"` | no | actor evaluated: ema (the Polyak average where the run keeps one, else the live actor) or live. Choices: ema, live. |
 
 ## `[run]`
@@ -528,3 +567,4 @@ layer that set each key) into its output directory.
 | `run.log_every` | `10` | no | updates between log records. |
 | `run.ckpt_every` | `250` | no | updates between light checkpoints (the actor read by evaluation and export). |
 | `run.full_ckpt_every` | `1000` | no | updates between full checkpoints (everything resume needs); the newest is kept. |
+| `run.mem_log` | `false` | no | log device-memory snapshots (JAX allocator, the process's device memory, Warp's pool) at the run's phases (after compilation, pre-exams, stream start, probes, evaluation) to the log and log.jsonl. |

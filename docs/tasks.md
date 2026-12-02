@@ -32,7 +32,9 @@ in the tables as `aux/<name>`. `batch_step(states, actions)` (a task-owned batch
 `vmap(step)`), `row_group(state)` with the int `row_groups` (the row group of the learner's per-group batch statistics,
 `learner.window.group_stats`), `static_goals(index0, horizon)` (the encoder input along the reset space, for
 `learner.window.hoist_encoder`), `select_probe(states, key)` (states whose identical leaves the per-step reset select
-may skip).
+may skip), `action_limits` ((lo, hi) of the setpoint range in action units) with `action_shift(index)` (its per-row
+shift, None for none) for `learner.targets.clip_to_range`, `survival(state, tau)` for `learner.window.fail_penalty`.
+The learner keeps its own live scalars in the tables as `learner/<name>` and the deployment stream as `stream/<name>`.
 
 `Task.on_update(it, tables, outs) -> (table updates, log record)` runs on the host. The trainer calls it once before
 the first update (`it` = the first update, `outs` None) and after every update `it - 1` (`outs` that update's window

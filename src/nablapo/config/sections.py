@@ -15,3 +15,6 @@ class RunConfig:
     ckpt_every: int = opt(250, "updates between light checkpoints (the actor read by evaluation and export)", min=1)
     full_ckpt_every: int = opt(1000, "updates between full checkpoints (everything resume needs); the newest is kept",
                                min=1)
+    mem_log: bool = opt(False, "log device-memory snapshots (JAX allocator, the process's device memory, Warp's pool) "
+                               "at the run's phases (after compilation, pre-exams, stream start, probes, evaluation) to the log and "
+                               "log.jsonl")

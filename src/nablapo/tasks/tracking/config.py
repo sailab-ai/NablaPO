@@ -45,9 +45,23 @@ class TrackingDR:
 @dataclass(frozen=True)
 class TrackingConfig:
     family: str = opt("tracking", "task family", choices=("tracking",))
-    dataset: str = opt("lafan1", "motion dataset", choices=("lafan1",), bitwise=True)
-    data_dir: str = opt("", "directory of the dataset's source files (empty: $LAFAN1_G1_DIR)")
-    clips: tuple[str, ...] = opt(("all",), "clip names, or all (every clip of the directory, sorted)", bitwise=True)
+    dataset: str = opt("lafan1", "motion dataset: lafan1 (the G1 retargets of LAFAN1, 40 clips) or bones_seed (the "
+                                 "G1 retargets of BONES-SEED converted by scripts/download_bones_seed.sh: SuperMimic's "
+                                 "filtered training set, 129,418 clips at raw root height; needs library = compact)",
+                       choices=("lafan1", "bones_seed"), bitwise=True)
+    data_dir: str = opt("", "directory of the dataset's files (empty: $LAFAN1_G1_DIR for lafan1, $BONES_SEED_DIR for "
+                            "bones_seed)")
+    clips: tuple[str, ...] = opt(("all",), "clip names, or all (every clip of the dataset: lafan1 sorted by name, "
+                                           "bones_seed in the converted library's order)", bitwise=True)
+    library: str = opt("full", "reference library on the device: full = per-frame tables of every quantity the env "
+                               "reads (~1.3 KB per frame); compact = only qpos, qvel and the clip ends (288 B per "
+                               "frame), the goal features and the anchor pose computed per env and the tracked bodies' "
+                               "states per batch (the same MDP up to float32 rounding; required by bones_seed)",
+                       choices=("full", "compact"), bitwise=True)
+    ref_kinematics: str = opt("auto", "compact library: kinematics of the tracked bodies' reference states: engine = "
+                                      "NablaEngine's batched kinematics (CUDA), mjx = MJX (slower), auto = engine where "
+                                      "NablaEngine is installed and a GPU is present, else mjx",
+                              choices=("auto", "engine", "mjx"))
     physics: str = opt("engine", "simulator backend of training: engine = NablaEngine, warp = the patched MuJoCo Warp",
                        choices=("engine", "warp"), bitwise=True)
     solver_iterations: int = opt(10, "Newton iterations of the physics solver", min=1, bitwise=True)
