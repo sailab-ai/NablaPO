@@ -1,0 +1,10 @@
+name = "dexhand_nominal"
+help = "one rollout from the clip's unperturbed first frame and 256 from starts perturbed as training's (task.reset), the deterministic actor over the whole clip on NablaEngine with 20 solver iterations and fp32 matmuls; success: no termination and the object within task.success.final_object_pos of its last reference position"
+family = "dexhand"
+physics = "engine"
+solver_iterations = 20
+precision = "fp32"
+starts = "first_frame"
+envs = 256
+seed = 0
+reset_noise = true

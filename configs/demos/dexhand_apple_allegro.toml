@@ -1,0 +1,10 @@
+# Dexhand demo: the apple clip of dexhand_apple.toml retargeted to a hand with 16 finger joints (102 frames at 50 Hz). The learner and task settings of
+# dexhand_apple.toml with this clip.
+base = "dexhand_apple.toml"
+
+[task]
+clip = "processed/hrdexdb_24f/allegro/right/apple-0/0"
+
+# the clip at 50 Hz with its held last pose is 102 frames: 101 steps from the first frame to the last
+[learner.window]
+max_episode_steps = 101

@@ -1,0 +1,10 @@
+# Dexhand demo: the clip of dexhand_oakink.toml retargeted to a hand with 16 finger joints (86 frames at 50 Hz). The learner and task settings of
+# dexhand_apple.toml with this clip.
+base = "dexhand_apple.toml"
+
+[task]
+clip = "processed/oakink_lifted/allegro/right/oakink_0000_right_A01002_00/0"
+
+# the clip at 50 Hz with its held last pose is 86 frames: 85 steps from the first frame to the last
+[learner.window]
+max_episode_steps = 85

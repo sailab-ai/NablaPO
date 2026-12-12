@@ -135,7 +135,7 @@ def check_train_smoke():
     """A few updates of every demo and bench config (each WM variant included) through nablapo-train, and of the SHAC and
     PPO baselines (baselines/shac.py, baselines/ppo.py): the run compiles, writes its resolved config, log and a light
     checkpoint, and every logged loss is finite. Evaluation inside training is off. Configs: $NABLAPO_VERIFY_CONFIGS (space-separated, relative to configs/, or baselines/configs/...),
-    default all; a config whose data is missing ($LAFAN1_G1_DIR, $OMNIRETARGET_DIR) is skipped."""
+    default all; a config whose data is missing ($LAFAN1_G1_DIR, $OMNIRETARGET_DIR, $DEXHAND_DIR) is skipped."""
     import json
     import math
     import os
@@ -151,8 +151,8 @@ def check_train_smoke():
     root = Path(__file__).resolve().parents[1]
     names = os.environ.get("NABLAPO_VERIFY_CONFIGS", "").split() or smoke_configs()
     updates = int(os.environ.get("NABLAPO_VERIFY_UPDATES", "3"))
-    need = {"tracking": "LAFAN1_G1_DIR", "joint": "LAFAN1_G1_DIR", "hoi": "OMNIRETARGET_DIR", "shac": "LAFAN1_G1_DIR",
-            "ppo": "LAFAN1_G1_DIR"}
+    need = {"tracking": "LAFAN1_G1_DIR", "joint": "LAFAN1_G1_DIR", "hoi": "OMNIRETARGET_DIR", "dexhand": "DEXHAND_DIR",
+            "shac": "LAFAN1_G1_DIR", "ppo": "LAFAN1_G1_DIR"}
     out, failed = {}, []
     for name in names:
         var = next((v for k, v in need.items() if k in name), None)

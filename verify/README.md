@@ -8,7 +8,7 @@ one JSON report with provenance (see the docstring of `verify/run.py`).
 | `gpu_available` | a CUDA device is visible to JAX | |
 | `policy_loader` | the exported release of a run (NumPy loader) equals the JAX actor | `$NABLAPO_VERIFY_RUN` |
 | `terrain` | engine height rays against the terrain source, finite steps and window gradients | Menagerie G1, NablaEngine |
-| `train_smoke` | a few updates (`$NABLAPO_VERIFY_UPDATES`, default 3) of every demo and bench config through `nablapo-train`: compiles, writes its record and a checkpoint, finite losses | `$LAFAN1_G1_DIR`, `$OMNIRETARGET_DIR` for the LAFAN1 and HOI configs |
+| `train_smoke` | a few updates (`$NABLAPO_VERIFY_UPDATES`, default 3) of every demo and bench config through `nablapo-train`: compiles, writes its record and a checkpoint, finite losses | `$LAFAN1_G1_DIR`, `$OMNIRETARGET_DIR`, `$DEXHAND_DIR` for the LAFAN1, HOI and dexhand configs |
 
 `$NABLAPO_VERIFY_CONFIGS` restricts `train_smoke` to some configs (paths relative to `configs/`).
 

@@ -102,6 +102,12 @@ and may change in any release.
 | `nablapo.tasks.hoi.env.HoiEnv.contact_features(states)` | per-pair distance, normal, force and in-contact indicator |
 | `nablapo.tasks.hoi.geometry.ObjectSpec` | per-world object geometry (half sizes, centre, axes) |
 
+## Dexhand family
+
+| Name | What |
+|---|---|
+| `nablapo.tasks.dexhand.task.DexhandTask`, `nablapo.tasks.dexhand.config.DexhandConfig` and its groups (`DexhandReward`, `DexhandTermination`, `DexhandSuccess`, `DexhandReset`) | the dexhand family (docs/dexhand.md) |
+
 ## Configuration
 
 | Name | What |

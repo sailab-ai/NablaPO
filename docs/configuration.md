@@ -84,6 +84,48 @@ layer that set each key) into its output directory.
 | `task.clamp_grad` | `"ste"` | yes | gradient through the action clamp: none (zero outside [-1, 1]), ste (the boundary gradient passed unchanged), exp (decayed by exp(-(|a| - 1) / clamp_tau)). Choices: none, ste, exp. |
 | `task.clamp_tau` | `0.3` | yes | clamp_grad exp: decay length in policy units. |
 
+## `[task]` (family `dexhand`)
+
+| Key | Default | Bitwise | What |
+|---|---|---|---|
+| `task.family` | `"dexhand"` | no | task family. Choices: dexhand. |
+| `task.data_dir` | `""` | no | directory of the hand-object clips (empty: $DEXHAND_DIR). |
+| `task.clip` | `""` | yes | the clip: a directory under data_dir with the trajectory, its parent directory holding the scene (docs/dexhand.md). |
+| `task.solver_iterations` | `20` | yes | Newton iterations of the physics solver per 10 ms step. |
+| `task.max_contacts` | `96` | yes | contact capacity per world of the engine (contacts beyond it are dropped and counted). |
+| `task.max_rows` | `512` | yes | constraint-row capacity per world of the engine. |
+| `task.engine_clamp_kv` | `1` | yes | engine: actuator-damping rule of force-clamped actuators in the backward (1: exact). Choices: 0, 1. |
+| `task.engine_normal` | `0` | yes | engine: derivative rule of the self-contact normal (0: exact). Choices: 0, 1, 2, 3. |
+| `task.engine_cone_mu` | `0.0` | yes | engine: the backward's contact-gradient surrogate, a central-path relaxation of the contact rows' slope with this barrier ((m/s^2)^2; 0: off). The forward is unchanged; either surrogate needs its own library build. |
+| `task.engine_impulse_clip` | `0.0` | yes | engine: the backward's clip of each contact's partials to this impulse (N s per 10 ms step; 0: off). |
+| `task.goal_frames` | `5` | yes | reference frames ahead in the goal. |
+| `task.palm_translation_scale` | `0.03` | yes | m of palm target offset per unit of squashed action. |
+| `task.palm_rotation_scale` | `0.3` | yes | rad of palm target offset per unit of squashed action. |
+| `task.finger_scale` | `0.4` | yes | rad of finger target offset per unit of squashed action. |
+| `task.squash` | `"tanh"` | yes | policy output to action: tanh, clip (to [-1, 1], the gradient passed straight through) or none. Choices: tanh, clip, none. |
+| `task.bin_seconds` | `0.2` | yes | length of the reset-space bins of the reset sampler (s). |
+| `task.reward.keypoint` | `1.0` | yes | exp(-mean over the palm and fingertip sites of the squared position error / keypoint_std^2). |
+| `task.reward.keypoint_std` | `0.04` | yes | m. |
+| `task.reward.finger` | `0.5` | yes | exp(-RMS finger joint error^2 / finger_std^2). |
+| `task.reward.finger_std` | `0.4` | yes | rad. |
+| `task.reward.palm_ori` | `0.5` | yes | exp(-palm rotation angle^2 / palm_ori_std^2). |
+| `task.reward.palm_ori_std` | `0.4` | yes | rad. |
+| `task.reward.object_pos` | `2.0` | yes | exp(-object position error^2 / object_pos_std^2). |
+| `task.reward.object_pos_std` | `0.04` | yes | m. |
+| `task.reward.object_ori` | `1.0` | yes | exp(-object rotation angle^2 / object_ori_std^2). |
+| `task.reward.object_ori_std` | `0.5` | yes | rad. |
+| `task.reward.action_rate` | `-0.05` | yes | mean over the joints of the squared change of the squashed action. |
+| `task.reward.target_rate` | `0.0` | yes | penalty on the change of the position targets: minus this times the mean over the joints of (scale x the squashed action's change / the joint's kernel width)^2, the widths keypoint_std (palm translation), palm_ori_std and finger_std; 0: off. |
+| `task.termination.object_pos` | `0.15` | yes | end the episode when the object is this far from its reference (m). |
+| `task.termination.palm` | `0.15` | yes | end the episode when the palm site is this far from its reference (m). |
+| `task.success.final_object_pos` | `0.05` | no | m. |
+| `task.reset.frames` | `"rest"` | yes | start frames: first (frame 0 only), rest (the frames before the object leaves its rest pose by more than rest_tol) or all. Choices: first, rest, all. |
+| `task.reset.rest_tol` | `0.005` | yes | m: the object's distance from its first reference position up to which a frame counts as at rest. |
+| `task.reset.velocity` | `"zero"` | yes | start velocities: zero (at rest) or ref (the reference's). Choices: zero, ref. |
+| `task.reset.joint_noise` | `0.02` | yes | standard deviation of the joints' start perturbation (rad, m). |
+| `task.reset.object_noise` | `0.005` | yes | half width of the object's horizontal start perturbation (m). |
+| `task.reset.noise` | `"on"` | yes | perturb training starts. Choices: on, off. |
+
 ## `[task]` (family `hoi`)
 
 | Key | Default | Bitwise | What |

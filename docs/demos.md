@@ -11,6 +11,7 @@ that no public paper states use generic defaults.
 | Joint joystick + motion: one policy for commands and LAFAN1 clips | `joint_joystick_lafan1.toml` | [joint.md](joint.md) | [results/demos/joint.md](results/demos/joint.md) |
 | Multi-terrain, minimal: flat, rough and stairs over levels, height scan | `terrain_minimal.toml` | [terrain.md](terrain.md) | [results/demos/terrain.md](results/demos/terrain.md) |
 | HOI box: lift and carry a 2 kg box along an OmniRetarget clip | `hoi_box.toml`, `hoi_box_wm.toml` | [hoi.md](hoi.md) | [results/demos/hoi.md](results/demos/hoi.md) |
+| Dexhand: a floating hand grasps and lifts an object along one clip (two objects, each on two hands) | `dexhand_apple.toml`, `dexhand_apple_allegro.toml`, `dexhand_oakink.toml`, `dexhand_oakink_allegro.toml` | [dexhand.md](dexhand.md) | [results/demos/dexhand.md](results/demos/dexhand.md) |
 | Bench: DeepMind Control and Brax tasks | `configs/bench/default.toml`, `wm_imagine.toml`, `wm_jac.toml` | [bench.md](bench.md) | [results/bench](results/bench/README.md) |
 
 ```bash

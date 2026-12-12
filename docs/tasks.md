@@ -8,7 +8,8 @@ A task is two objects (`nablapo.tasks.api`):
   `dt`, `max_reward`, `hazard_thresholds`, `wm_state`) and its large arrays (`tables()` / `bind()`: passed into the
   compiled program as arguments instead of compile-time constants);
 - a **Task**, which runs on the host: its `Config` dataclass (the `[task]` section), `build(ctx)` (the TaskEnv, its
-  physics and the reset space), its declared reward, termination and DR terms, `evaluator(protocol, ctx)`,
+  physics and the reset space; `ctx` holds the `batch_sizes` the learner steps and its `max_episode_steps`), its
+  declared reward, termination and DR terms, `evaluator(protocol, ctx)`,
   `on_update(it, tables, outs)` (table entries for update `it`, replacing the TaskEnv's tables of the same shape, and
   a log record; called before the first update and after every update) and `policy_spec(env)`.
 

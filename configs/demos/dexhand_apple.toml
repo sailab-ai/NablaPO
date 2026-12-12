@@ -1,0 +1,48 @@
+# Dexhand apple demo: a floating 12-finger-joint hand grasps an apple and lifts it 26 cm along one retargeted clip
+# (102 frames at 50 Hz). The generic learner of the HOI box demo (action targets, per-sample clipping, replay starts,
+# critic on the pre-state, termination penalty, return-weighted resets, actor EMA, Muon / muP / SiLU / LayerNorm
+# networks with bf16 matrix products, the held cosine) with exact gradients, 32-step windows and an MLP actor (the
+# family's); without the residual-action techniques (the family's actions are offsets about the reference already) and
+# without the early boost. Every episode starts at the clip's first frame, and the target-rate penalty is on. Give the
+# clip directory with task.data_dir or $DEXHAND_DIR (docs/dexhand.md).
+techniques = ["pods_targets", "cotangent_clip", "replay_starts", "critic_pre_state", "termination_penalty",
+              "return_resets", "actor_ema", "muon_actor", "mup_silu_layernorm", "bf16_matmuls", "lr_hold_cosine",
+              "late_lr_drop"]
+
+[task]
+family = "dexhand"
+clip = "processed/hrdexdb_24f/xhand/right/apple-0/0"
+
+[task.reset]
+frames = "first"
+
+[task.reward]
+target_rate = 4.0
+
+# a third of the termination distances
+[tech.termination_penalty]
+offsets = [0.05, 0.05]
+
+[learner]
+num_envs = 2048
+
+# the clip at 50 Hz with its held last pose is 102 frames: 101 steps from the first frame to the last
+[learner.window]
+max_episode_steps = 101
+horizon = 32
+act_noise = 0.1
+
+[learner.optim]
+lr = 2e-4
+
+[learner.schedule]
+warmup_steps = 100
+
+[run]
+seed = 0
+updates = 3000
+ckpt_every = 250
+
+[eval]
+protocol = "dexhand_nominal"
+every = 25
