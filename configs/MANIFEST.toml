@@ -321,6 +321,36 @@ source = "evaluation of the HOI box demo with a strict success definition: no fa
 approved_by = "user"
 approved = "2026-11-30"
 
+[[config]]
+path = "demos/dexhand_apple.toml"
+source = "a minimal example of the dexhand family: a floating hand grasps and lifts an apple along one retargeted clip with exact gradients; the learner settings of demos/hoi_box.toml with 32-step windows and an MLP actor; library demo"
+approved_by = "pending"
+approved = "pending"
+
+[[config]]
+path = "demos/dexhand_apple_allegro.toml"
+source = "the dexhand demo demos/dexhand_apple.toml with another clip of the same dataset (the hand or the object changes; learner and task settings unchanged); library demo"
+approved_by = "pending"
+approved = "pending"
+
+[[config]]
+path = "demos/dexhand_oakink.toml"
+source = "the dexhand demo demos/dexhand_apple.toml with another clip of the same dataset (the hand or the object changes; learner and task settings unchanged); library demo"
+approved_by = "pending"
+approved = "pending"
+
+[[config]]
+path = "demos/dexhand_oakink_allegro.toml"
+source = "the dexhand demo demos/dexhand_apple.toml with another clip of the same dataset (the hand or the object changes; learner and task settings unchanged); library demo"
+approved_by = "pending"
+approved = "pending"
+
+[[protocol]]
+path = "eval/dexhand_nominal.toml"
+source = "evaluation of the dexhand demos: no termination over the clip and the object within 5 cm of its last reference position, over 256 perturbed starts"
+approved_by = "pending"
+approved = "pending"
+
 [[protocol]]
 path = "eval/bones_seed_full_raw.toml"
 source = "SuperMimic (arXiv 2610.28480) Appendix F, the benchmark on its filtered BONES-SEED training set, at raw reference height and with the body-origin velocity; the BONES-SEED recipe ships open source by the user's decision of 2026-12-02"

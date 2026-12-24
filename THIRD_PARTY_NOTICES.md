@@ -156,6 +156,13 @@ own notices; installed by `scripts/setup_env.sh`, not shipped here.
   MIT licence per its dataset card; the motions are retargeted from OMOMO; Yang et al., arXiv:2509.26633): downloaded by
   `scripts/download_omniretarget.sh`. `src/nablapo/tasks/hoi/scene.py` holds the size, centre and axes of the
   minimum-volume oriented box of the dataset's `largebox` mesh.
+- **Retargeted hand-object clips of SPIDER** (Hugging Face dataset `retarget/retarget_full`; SPIDER,
+  <https://github.com/facebookresearch/spider>, whose code is licensed CC BY-NC 4.0): the dexhand demos' clips, their
+  scenes and the meshes the scenes load are downloaded by `scripts/download_dexhand.sh` at a pinned revision. The
+  dataset card declares the Apache License 2.0 and states that "Upstream datasets and third-party robot/object assets
+  retain their respective terms; this release does not relicense them"; it names no terms for the sources of these clips.
+  The repository contains only the files' SHA-256 checksums (`scripts/dexhand.sha256`); no trajectory, scene or
+  mesh.
 - **BONES-SEED** (Hugging Face dataset `bones-studio/seed`, gated; Motion Data by Bones Studio), licensed for academic,
   non-commercial use: downloaded with the user's own access and converted locally by `scripts/download_bones_seed.sh`
   (`src/nablapo/tasks/tracking/bones_seed.py`). The repository holds only the sha256 of the source files

@@ -108,7 +108,8 @@ class Trainer:
         use_collector = K.replay_steps > 0
         use_replay = use_collector and cfg.sampler.start == "uniform"  # windows start from the replay
         nc = K.envs or n
-        built = task.build({"batch_sizes": (n, nc) if use_collector else (n,)})
+        built = task.build({"batch_sizes": (n, nc) if use_collector else (n,),
+                            "max_episode_steps": W.max_episode_steps})
         env = built.env
         rec = {"gpu": jax.devices()[0].device_kind, "task": built.record, "start": time.strftime("%Y-%m-%dT%H:%M:%S"),
                "resume": str(self.resume) if self.resume else None,

@@ -4,6 +4,17 @@ All notable changes to this project are listed here. The project follows semanti
 may change the public API (docs/api.md), with a deprecation warning for one minor release first where an alias is
 possible.
 
+## Unreleased
+
+- The dexhand family (`nablapo.tasks.dexhand`, docs/dexhand.md): one floating hand and one free object along a
+  retargeted hand-object clip (`task.data_dir` or `$DEXHAND_DIR`), the clip's own MuJoCo scene converted for
+  NablaEngine's forest engine, the task's batched step, keypoint, joint, palm and object tracking terms, per-clip
+  termination and success; the `dexhand_nominal` protocol and four demos (`configs/demos/dexhand_*.toml`: two objects, each on
+  two hands); `scripts/download_dexhand.sh` fetches their clips at a pinned revision and checks them against
+  `scripts/dexhand.sha256`. A new family only: existing configs and results are unchanged.
+- `Task.build(ctx)` receives the episode limit as `ctx["max_episode_steps"]` (the dexhand family checks it against
+  its clip's length). No result changes.
+
 ## 0.1.1
 
 - BONES-SEED motion tracking: `task.dataset = "bones_seed"` with `scripts/download_bones_seed.sh` (the user's own

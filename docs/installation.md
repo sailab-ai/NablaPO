@@ -55,7 +55,7 @@ nablapo-eval runs/lafan1_s0 --protocol lafan1_nominal_origin  # the velocity at 
 `nablapo:<path>` is `<path>` under the shipped configs (`configs/` of a source checkout, else `nablapo/configs` of the
 wheel). Technique blocks and protocols named in a config resolve from the shipped configs unless a `MANIFEST.toml`
 above the config or `$NABLAPO_CONFIGS` names another configs directory. Data are read only from the locations below
-(`task.data_dir` or `$LAFAN1_G1_DIR`, `$OMNIRETARGET_DIR`, `$MENAGERIE_DIR`, `$NABLAPO_DATA`); the download scripts and
+(`task.data_dir` or `$LAFAN1_G1_DIR`, `$OMNIRETARGET_DIR`, `$DEXHAND_DIR`, `$MENAGERIE_DIR`, `$NABLAPO_DATA`); the download scripts and
 their sha256 lists can be copied into the paper repository.
 
 ## Data
@@ -67,6 +67,7 @@ revisions and check them by sha256.
 |---|---|---|
 | LAFAN1 G1 retargets (CC BY-NC-ND 4.0, non-commercial) | tracking, joint | `scripts/download_lafan1.sh [DIR]`, then `export LAFAN1_G1_DIR=DIR` |
 | OmniRetarget robot-object clips (MIT) | hoi | `scripts/download_omniretarget.sh [DIR]`, then `export OMNIRETARGET_DIR=DIR` |
+| The dexhand demos' hand-object clips (dataset card: Apache-2.0; upstream data and assets keep their own terms) | dexhand | `scripts/download_dexhand.sh [DIR]`, then `export DEXHAND_DIR=DIR` |
 | MuJoCo Menagerie `unitree_g1` | every G1 task | `scripts/setup_menagerie.sh [DEST]` |
 
 `$NABLAPO_DATA` sets the data directory (default `${XDG_CACHE_HOME:-~/.cache}/nablapo`); processed clips are cached

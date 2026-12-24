@@ -11,6 +11,7 @@
 | [joint.md](joint.md) | joint joystick and motion tracking in one policy |
 | [terrain.md](terrain.md) | multi-terrain locomotion: terrain sources, height scan, levels |
 | [hoi.md](hoi.md) | humanoid-object interaction: the G1 and a box |
+| [dexhand.md](dexhand.md) | dexterous-hand object tracking: a floating hand and an object |
 | [bench.md](bench.md) | DeepMind Control Suite and Brax tasks |
 | [learner.md](learner.md) | the learner core: windows, action targets, critic, replay, optimizers |
 | [samplers.md](samplers.md) | reset samplers, window starts, collector noise |
